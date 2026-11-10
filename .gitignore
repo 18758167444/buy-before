@@ -1,0 +1,18 @@
+# 本地运行和开发环境
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+artifacts/
+*.log
+
+# 社区数据和凭证
+instance/
+backups/
+.env
+.env.*
+*.sqlite*
+*.db
+*.db-*
+*.pem
+*.zip

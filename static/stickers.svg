@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 58">
+  <defs>
+    <path id="cat" d="M14 29 13 10a3 3 0 0 1 5-2l13 11a29 29 0 0 1 10 0L54 8a3 3 0 0 1 5 2l-1 19a17 17 0 0 1 3 10c0 11-10 16-25 16S11 50 11 39a17 17 0 0 1 3-10Z"/>
+  </defs>
+  <symbol id="hold" viewBox="0 0 72 58">
+    <use href="#cat" fill="#dbeafd" stroke="#3f5377" stroke-width="2"/>
+    <path d="M23 34h8m10 0h8m-18 9h10m-22 2h3m28 0h3" fill="none" stroke="#3f5377" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M5 13h7m-3-4v8M63 13h5m-2-2v4" fill="none" stroke="#628abe" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="following" viewBox="0 0 72 58">
+    <use href="#cat" fill="#e8dcff" stroke="#584074" stroke-width="2"/>
+    <ellipse cx="27" cy="35" rx="5" ry="6" fill="#584074"/><ellipse cx="45" cy="35" rx="5" ry="6" fill="#584074"/>
+    <circle cx="29" cy="33" r="1.6" fill="white"/><circle cx="47" cy="33" r="1.6" fill="white"/>
+    <path d="M33 44q3 3 6 0M19 45h4m26 0h4" fill="none" stroke="#584074" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M65 5v10m-5-5h10" stroke="#a076ce" stroke-width="2.4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="thanks" viewBox="0 0 72 58">
+    <use href="#cat" fill="#ffdbe5" stroke="#774359" stroke-width="2"/>
+    <path d="M21 36q5-7 10 0m10 0q5-7 10 0m-21 7q6 8 12 0" fill="none" stroke="#774359" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M4 19c-7-5 1-10 4-5 4-5 11 0 4 5l-4 3zM61 19c-7-5 1-10 4-5 4-5 11 0 4 5l-4 3z" fill="#d8799c"/>
+    <ellipse cx="21" cy="44" rx="4" ry="2" fill="#f1a5ba"/><ellipse cx="51" cy="44" rx="4" ry="2" fill="#f1a5ba"/>
+  </symbol>
+  <symbol id="agree" viewBox="0 0 72 58">
+    <use href="#cat" fill="#ffebac" stroke="#775824" stroke-width="2"/>
+    <path d="M21 34q4-6 10 0m10 0q4-6 10 0m-21 8q6 5 12 0" fill="none" stroke="#775824" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="m3 30 4 4 5-7m49 3 4 4 5-7" fill="none" stroke="#ba8e32" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="useful" viewBox="0 0 72 58">
+    <use href="#cat" fill="#d7f2de" stroke="#346751" stroke-width="2"/>
+    <path d="M23 37q4-6 8 0m10 0q4-6 8 0m-19 6q6 7 12 0" fill="none" stroke="#346751" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="m36 1 2.6 5.4 5.9.8-4.2 4.2 1 5.9-5.3-2.8-5.3 2.8 1-5.9-4.2-4.2 5.9-.8z" fill="#fff4ac" stroke="#9b7932" stroke-width="1.4"/>
+  </symbol>
+  <symbol id="trying" viewBox="0 0 72 58">
+    <use href="#cat" fill="#ffe1ca" stroke="#804f31" stroke-width="2"/>
+    <circle cx="27" cy="35" r="3" fill="#804f31"/><circle cx="45" cy="35" r="3" fill="#804f31"/>
+    <path d="M31 43h10q-5 9-10 0Z" fill="#e78c66" stroke="#804f31" stroke-width="1.7" stroke-linejoin="round"/>
+    <path d="M2 28h8M1 36h6m55-7 6 5-6 5" fill="none" stroke="#bd7953" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+</svg>
