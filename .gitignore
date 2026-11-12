@@ -5,6 +5,7 @@ __pycache__/
 *.pyc
 artifacts/
 *.log
+docs/qa/
 
 # 社区数据和凭证
 instance/

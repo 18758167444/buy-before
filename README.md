@@ -2,6 +2,8 @@
 
 面向大学生的购买讨论社区。用户发布购买意向，其他人给出建议，作者记录决定并分享后续体验。支持评论串回复和 6 个内置表情包。
 
+2026-11-12 迭代新增决策依据卡、建议引用、站内回访计划和完整思考记录导出。依据卡整理已有发言，保留使用经验和模拟标记，不调用模型给商品评分。手机详情页可在标题下直接记录决定与反馈。
+
 ## 第一次在本机运行
 
 1. 安装 Python 3.11 或更新版本，Windows 安装时勾选 Add Python to PATH。
@@ -13,7 +15,14 @@
 
 ```powershell
 & .\.venv\Scripts\python.exe -m pytest -q
+node --test tests/test_decision_journal.cjs
 ```
+
+浏览器检查需另装开发依赖 `pip install playwright` 和浏览器 `python -m playwright install chromium`，再运行 `python scripts/browser_check.py` 与 `python scripts/journal_browser_check.py`。浏览器脚本只使用临时数据库。本轮结果为 64 项 Python 测试、4 项 JavaScript 测试、17 组浏览器检查通过。Node 仅用于开发测试，网站运行不依赖 Node。
+
+## 本轮验证记录
+
+参赛要求对应关系见 [参赛要求核对](docs/参赛要求核对.md)。PPT 和视频由团队指定成员负责，本仓库只同步网站功能与验证记录；额外生成的草稿已另存，不替换负责人的成果。
 
 ## 团队协作
 

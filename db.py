@@ -79,6 +79,13 @@ def init_db():
         if 'sticker' not in comment_columns:
             connection.execute('ALTER TABLE comments ADD COLUMN sticker TEXT')
         connection.execute('CREATE INDEX IF NOT EXISTS comments_parent ON comments(parent_id)')
+        post_columns = {row['name'] for row in connection.execute('PRAGMA table_info(posts)')}
+        if 'review_on' not in post_columns:
+            connection.execute('ALTER TABLE posts ADD COLUMN review_on TEXT')
     if not community:
         from seed import seed_database
         seed_database(connection)
+        # Every identity in this mode is a shared demonstration identity.
+        with connection:
+            connection.execute('UPDATE posts SET is_demo=1 WHERE is_demo=0')
+            connection.execute('UPDATE comments SET is_demo=1 WHERE is_demo=0')

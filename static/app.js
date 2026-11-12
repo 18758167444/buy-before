@@ -2,7 +2,8 @@
 const $ = (s, root = document) => root.querySelector(s);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const e = escapeHTML;
-const state = {user:null, csrf:'', community:false, posts:[], detail:null, category:'全部', status:'all', q:'', sort:'new', view:'all', routeVersion:0};
+const state = {user:null, csrf:'', community:false, posts:[], detail:null, category:'全部', status:'all', q:'', sort:'new', view:'all', reviewFilter:'all', routeVersion:0};
+const journal = globalThis.DecisionJournal;
 const statuses = {considering:'考虑中', bought:'已购买', paused:'暂缓购买', skipped:'决定不买'};
 const stances = {buy:'建议购买', wait:'建议暂缓', alternative:'替代方案', question:'补充信息'};
 const categories = ['数码设备','宿舍生活','学习用品','兴趣爱好','其他'];
@@ -29,7 +30,7 @@ async function api(path, method = 'GET', data) {
     return payload;
   } catch (err) {
     if (err.name === 'AbortError') throw new Error('请求超时，结果尚未确认。请刷新查看是否已保存，再决定是否重试。');
-    if (err instanceof TypeError) throw new Error('无法连接本地服务，请确认启动窗口仍在运行，再重试。');
+    if (err instanceof TypeError) throw new Error(state.community ? '无法连接社区，请检查网络后重试。' : '无法连接本地服务，请确认启动窗口仍在运行，再重试。');
     throw err;
   } finally { clearTimeout(timeout); }
 }
@@ -65,11 +66,16 @@ function guideRail() {
 }
 
 function card(p) {
-  return `<a class="post-card" href="#post/${p.id}" aria-label="查看讨论：${e(p.title)}"><div class="card-top"><span class="tag">${e(p.category)}</span>${badge(p)}</div><div class="card-body"><div class="product-line">${productArt(p.title,p.category)}<div><h3>${e(p.title)}</h3><div class="price">${money(p.price)}<span>参考价格</span></div></div></div><p class="need"><b>想用来：</b>${e(p.purpose)}</p>${state.view === 'feedback' && p.feedback ? `<p class="feedback-excerpt">后来：${e(p.feedback.slice(0,85))}${p.feedback.length > 85 ? '…' : ''}</p>` : ''}</div><div class="card-footer"><span class="byline">${avatar(p.author_name)}${e(p.author_name)}${sample(p.is_demo)}</span><span>${p.comment_count} 条讨论 ↗</span></div></a>`;
+  return `<a class="post-card" href="#post/${p.id}" aria-label="查看讨论：${e(p.title)}"><div class="card-top"><span class="tag">${e(p.category)}</span>${badge(p)}</div><div class="card-body"><div class="product-line">${productArt(p.title,p.category)}<div><h3>${e(p.title)}</h3><div class="price">${money(p.price)}<span>参考价格</span></div></div></div><p class="need"><b>想用来：</b>${e(p.purpose)}</p>${state.view==='mine'?reviewNote(p):''}${state.view === 'feedback' && p.feedback ? `<p class="feedback-excerpt">后来：${e(p.feedback.slice(0,85))}${p.feedback.length > 85 ? '…' : ''}</p>` : ''}</div><div class="card-footer"><span class="byline">${avatar(p.author_name)}${e(p.author_name)}${sample(p.is_demo)}</span><span>${p.comment_count} 条讨论 ↗</span></div></a>`;
 }
 
 function listResults() {
   let posts = state.posts.filter(p => (state.view !== 'mine' || p.author_id === state.user?.id) && (state.view !== 'feedback' || p.feedback));
+  if (state.view === 'mine') {
+    if (state.reviewFilter === 'due') posts = posts.filter(p=>journal.isReviewDue(p));
+    if (state.reviewFilter === 'pending') posts = posts.filter(p=>['considering','paused'].includes(p.status) && !p.feedback);
+    if (state.reviewFilter === 'completed') posts = posts.filter(p=>p.feedback);
+  }
   if (state.category !== '全部') posts = posts.filter(p => p.category === state.category);
   if (state.status !== 'all') posts = posts.filter(p => p.status === state.status);
   if (state.q.trim()) { const q=state.q.trim().toLowerCase(); posts=posts.filter(p => [p.title,p.purpose,p.reason].some(t=>t.toLowerCase().includes(q))); }
@@ -77,7 +83,7 @@ function listResults() {
   else posts.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)||b.id-a.id);
   const container = $('#results'); if (!container) return;
   $('#result-count').textContent = posts.length;
-  container.innerHTML = posts.length ? `<div class="cards">${posts.map(card).join('')}</div>` : `<div class="empty"><h3>${state.view==='mine'?'从一件想买的东西开始':'暂时没有符合条件的讨论'}</h3><p>${state.view==='mine'?'说说你的需求，让大家帮你一起想想。':'换个关键词或筛选条件，再看看。'}</p><button class="primary" data-action="${state.view==='mine'?'new':'clear-filters'}">${state.view==='mine'?'发起第一条讨论':'清除筛选'}</button></div>`;
+  container.innerHTML = posts.length ? `<div class="cards">${posts.map(card).join('')}</div>` : `<div class="empty"><h3>${state.view==='mine' && !state.posts.some(p=>p.author_id===state.user?.id)?'从一件想买的东西开始':'暂时没有符合条件的讨论'}</h3><p>${state.view==='mine' && !state.posts.some(p=>p.author_id===state.user?.id)?'说说你的需求，让大家帮你一起想想。':'这里暂时没有匹配记录，可以清除筛选后查看全部。'}</p><button class="primary" data-action="${state.view==='mine' && !state.posts.some(p=>p.author_id===state.user?.id)?'new':'clear-filters'}">${state.view==='mine' && !state.posts.some(p=>p.author_id===state.user?.id)?'发起第一条讨论':'清除筛选'}</button></div>`;
 }
 
 function renderList() {
@@ -91,7 +97,56 @@ function renderList() {
   $('#search').addEventListener('input',ev=>{state.q=ev.target.value;listResults();});
   $('#sort').addEventListener('change',ev=>{state.sort=ev.target.value;listResults();});
   $('#status-filter').addEventListener('change',ev=>{state.status=ev.target.value;listResults();});
+  if (state.view === 'mine') $('.personal-heading').insertAdjacentHTML('afterend', personalReviewHTML());
   listResults();
+}
+
+function personalReviewHTML() {
+  const counts = journal.personalCounts(state.posts, state.user.id);
+  return `<section class="personal-review" aria-label="我的回访计划"><h2>让这次决定，有个后续</h2>
+    <p>约定一个日期，回来看看是否真的用上了。提醒只显示在站内。</p>
+    <div class="review-filters" role="group" aria-label="购买记录进度">${[
+      ['all','全部记录',counts.total],['due','到期回访',counts.due],
+      ['pending','尚待决定',counts.pending],['completed','已有后续',counts.completed]
+    ].map(([key,label,count])=>`<button data-action="review-filter" data-filter="${key}"
+      aria-pressed="${state.reviewFilter===key}" class="review-filter ${state.reviewFilter===key?'active':''}">
+      <strong>${count}</strong><span>${label}</span></button>`).join('')}</div></section>`;
+}
+
+function reviewNote(post) {
+  if (!post.review_on) return '';
+  const done = Boolean(post.feedback);
+  return `<p class="review-note ${!done && journal.isReviewDue(post)?'due':''}">
+    ${done?'已留下后续':journal.isReviewDue(post)?'到了回访时间':'预约回访'} · ${e(post.review_on)}</p>`;
+}
+
+function evidenceHTML(post, comments) {
+  const summary = journal.summarize(post, comments);
+  const budget = summary.budgetGap == null ? '还没填写预算，可以先想好愿意为这个需求花多少。' :
+    summary.budgetGap > 0 ? `参考价比预算高 ${money(summary.budgetGap)}，记录决定前再确认是否能接受。` :
+    summary.budgetGap === 0 ? '参考价与预算相同，也别忘了后续耗材、配件等支出。' :
+    `参考价在预算内，低于预算 ${money(-summary.budgetGap)}。是否适合，还要看实际用途。`;
+  return `<section class="evidence-card" aria-labelledby="evidence-title"><div class="eyebrow">REASONS, NOT RATINGS</div>
+    <h2 id="evidence-title">先把理由摆在一起</h2><p class="evidence-intro">${summary.participants} 位其他参与者 · ${summary.statements} 条文字发言</p>
+    <div class="budget-check">${e(budget)}</div>
+    <div class="evidence-groups">${summary.groups.map(group=>`<section class="evidence-group evidence-${group.key}">
+      <h3>${e(group.label)} <span>${group.comments.length} 条</span></h3>
+      ${group.comments.length ? group.comments.slice(0,3).map(c=>`<button class="evidence-quote" data-action="view-parent" data-id="${c.id}">
+        <span>${e(c.body.slice(0,140))}${c.body.length>140?'…':''}</span><small>${e(c.author_name)} · ${c.experience==='used'?'用过类似产品 · 用户自述':'未使用 · 观点参考'}${c.is_demo?' · 模拟评论':''}${c.helpful?' · 作者觉得有帮助':''}<br>查看原话 ↗</small></button>`).join('') : '<p class="evidence-empty">还没有这类理由</p>'}
+      ${group.comments.length>3?`<p class="evidence-empty">另有 ${group.comments.length-3} 条，可在下方讨论中查看。</p>`:''}</section>`).join('')}</div>
+    <p class="evidence-footnote">按发言者自选类型整理，同一人可多次发言；不计作者回应和纯表情，不代表投票结果或 AI 判断。</p></section>`;
+}
+
+function exportDecision() {
+  if (!state.detail) return;
+  const {post,comments} = state.detail;
+  const blob = new Blob(['\ufeff',journal.exportText(post, comments, location.href)], {type:'text/plain;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href=url; link.download=`买前想想-讨论${post.id}-思考记录.txt`;
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 10000);
+  toast('已生成思考记录，包含原始讨论、决定和后续。');
 }
 
 const stickers = {
@@ -196,7 +251,7 @@ function focusComment(id) {
 function renderDetail(data) {
   state.detail=data; const p=data.post, comments=data.comments, owner=state.user?.id===p.author_id;
   const reason=p.decision_reason||'还没有补充决定理由。';
-  $('#main').innerHTML=`<a class="back-link" href="#">← 返回购买讨论</a><div class="content-layout detail-layout"><div><article class="detail-card"><div class="detail-meta"><span class="tag">${e(p.category)}</span>${badge(p)}${sample(p.is_demo)}</div><div class="detail-title">${productArt(p.title,p.category)}<div><h1>${e(p.title)}</h1><div class="byline muted">${avatar(p.author_name)}<small>${e(p.author_name)} · ${date(p.created_at)} 发起</small></div></div></div><div class="detail-price"><div><small>参考价格</small><strong>${money(p.price)}</strong></div><div><small>我的预算</small><strong class="budget-value">${money(p.budget)}</strong></div></div><section class="detail-section"><h3>我打算用它做什么</h3><p>${e(p.purpose)}</p></section><section class="detail-section"><h3>想买的理由与犹豫之处</h3><p>${e(p.reason)}</p></section><section class="detail-section"><h3>我现在有什么替代品</h3><p>${e(p.alternatives)}</p></section>${owner?'<div class="detail-actions"><button class="secondary" data-action="edit-post">编辑购买需求</button><button class="text-button danger" data-action="delete-post">删除这条讨论</button></div>':''}</article>${discussionHTML(p,comments)}</div><aside class="rail"><section class="guide-card"><div class="eyebrow">DECISION JOURNAL</div><h3>这次购买，走到哪一步了</h3><ol class="timeline"><li class="done"><b>说清购买需求</b><p>${date(p.created_at)} · 发起讨论</p></li><li class="${comments.length?'done':''}"><b>听听不同的理由</b><p>${comments.length} 条建议，结合自己的情况判断</p></li><li class="${p.status!=='considering'?'done':''}"><b>${e(statuses[p.status])}</b><p>${e(reason)}</p></li><li class="${p.feedback?'done':''}"><b>回来分享后续</b><p>${e(p.feedback||'使用之后，或决定不买后，留下新的感受。')}</p></li></ol>${owner?'<button class="primary" data-action="decision">记录我的决定</button><button class="secondary" data-action="feedback">补充后续体验</button>':''}</section><section class="gentle-card"><div class="quote">“</div><h3>建议可以不同，<br>决定留给自己。</h3><p>使用经验为用户自述，不代表已验证购买。</p></section>${p.is_demo?'<p class="rail-note">本帖及带标记的评论、后续反馈均为虚构演示素材，不是实际调研结果。</p>':''}</aside></div>`;
+  $('#main').innerHTML=`<a class="back-link" href="#">← 返回购买讨论</a><div class="content-layout detail-layout"><div><article class="detail-card"><div class="detail-meta"><span class="tag">${e(p.category)}</span>${badge(p)}${sample(p.is_demo)}</div><div class="detail-title">${productArt(p.title,p.category)}<div><h1>${e(p.title)}</h1><div class="byline muted">${avatar(p.author_name)}<small>${e(p.author_name)} · ${date(p.created_at)} 发起</small></div></div></div><div class="decision-shortcuts">${owner?'<button class="primary" data-action="decision">去记录决定</button><button class="secondary" data-action="feedback">去写后续</button>':''}<button class="secondary" data-action="export-decision">导出思考记录 ↓</button></div>${reviewNote(p)}<div class="detail-price"><div><small>参考价格</small><strong>${money(p.price)}</strong></div><div><small>我的预算</small><strong class="budget-value">${money(p.budget)}</strong></div></div><section class="detail-section"><h3>我打算用它做什么</h3><p>${e(p.purpose)}</p></section><section class="detail-section"><h3>想买的理由与犹豫之处</h3><p>${e(p.reason)}</p></section><section class="detail-section"><h3>我现在有什么替代品</h3><p>${e(p.alternatives)}</p></section>${owner?'<div class="detail-actions"><button class="secondary" data-action="edit-post">编辑购买需求</button><button class="text-button danger" data-action="delete-post">删除这条讨论</button></div>':''}</article>${evidenceHTML(p,comments)}${discussionHTML(p,comments)}</div><aside class="rail"><section class="guide-card"><div class="eyebrow">DECISION JOURNAL</div><h3>这次购买，走到哪一步了</h3><ol class="timeline"><li class="done"><b>说清购买需求</b><p>${date(p.created_at)} · 发起讨论</p></li><li class="${comments.length?'done':''}"><b>听听不同的理由</b><p>${comments.length} 条建议，结合自己的情况判断</p></li><li class="${p.status!=='considering'?'done':''}"><b>${e(statuses[p.status])}</b><p>${e(reason)}</p></li><li class="${p.feedback?'done':''}"><b>回来分享后续</b><p>${e(p.feedback||'使用之后，或决定不买后，留下新的感受。')}</p></li></ol>${owner?'<button class="primary" data-action="decision">记录我的决定</button><button class="secondary" data-action="feedback">补充后续体验</button>':''}</section><section class="gentle-card"><div class="quote">“</div><h3>建议可以不同，<br>决定留给自己。</h3><p>使用经验为用户自述，不代表已验证购买。</p></section>${p.is_demo?'<p class="rail-note">本帖及带标记的评论、后续反馈均为虚构演示素材，不是实际调研结果。</p>':''}</aside></div>`;
   const form = $('#comment-form');
   if (form) form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -323,7 +378,24 @@ function postModal(edit=false) {
 function decisionModal(feedback=false) {
   const p=state.detail.post;
   openModal(feedback?'补充后续体验':'记录我的决定',feedback?'买后有没有经常用？没买有没有影响生活？':'参考他人的理由，作出适合自己的选择。',`<form id="decision-form">${feedback?`<label class="form-field">现在的感受<textarea name="feedback" required maxlength="2000" rows="6" placeholder="实际使用和预期有什么不同？">${e(p.feedback)}</textarea></label>`:`<label class="form-field">当前决定<select name="status">${options(statuses,p.status)}</select></label><label class="form-field">决定的理由<textarea name="decision_reason" maxlength="2000" rows="5" placeholder="哪些建议改变了你的想法？你最终看重什么？">${e(p.decision_reason)}</textarea></label>`}<p class="field-hint">${p.is_demo?'当前为模拟案例。补充内容仍属于此演示案例，请勿当作真实研究结果。':'记录会展示在这条讨论的决策记录中。'}</p><div class="form-error" role="alert"></div><div class="form-actions"><button class="secondary" type="button" data-action="close">取消</button><button class="primary" type="submit">保存记录</button></div></form>`);
-  const form=$('#decision-form');form.addEventListener('submit',async ev=>{ev.preventDefault();await submit(form,async()=>{await api(`/posts/${p.id}`,'PATCH',Object.fromEntries(new FormData(form)));modal.close();await route(false);toast('记录已保存');});});
+  const form=$('#decision-form');
+  if (!feedback) {
+    const helpful = state.detail.comments.filter(c=>c.helpful && c.body && c.author_id!==p.author_id);
+    const field = form.querySelector('[name="decision_reason"]').closest('label');
+    if (helpful.length) field.insertAdjacentHTML('afterend', `<div class="reason-sources"><p>哪些建议影响了你？点击带入理由，再补充自己的判断。</p>
+      ${helpful.slice(0,5).map(c=>`<button type="button" class="reason-source" data-action="use-reason" data-id="${c.id}">${e(c.author_name)}：${e(c.body.slice(0,80))}${c.body.length>80?'…':''}</button>`).join('')}</div>`);
+    form.querySelector('.form-actions').insertAdjacentHTML('beforebegin', `<label class="form-field">预约回访日期（可选）
+      <input type="date" name="review_on" min="2000-01-01" max="2100-12-31" value="${e(p.review_on || '')}">
+      <span class="field-hint">到期后在“我的购买清单”显示提醒；填写后续体验后结束提醒。</span></label>
+      <div class="review-presets"><button type="button" class="text-button" data-action="review-preset" data-days="7">一周后</button>
+      <button type="button" class="text-button" data-action="review-preset" data-days="30">30 天后</button>
+      <button type="button" class="text-button" data-action="review-preset" data-days="clear">取消预约</button></div>`);
+  }
+  form.addEventListener('submit',async ev=>{ev.preventDefault();await submit(form,async()=>{
+    const data=Object.fromEntries(new FormData(form));
+    if ('review_on' in data) data.review_on ||= null;
+    await api(`/posts/${p.id}`,'PATCH',data);modal.close();await route(false);toast('记录已保存');
+  });});
 }
 
 function editComment(id) {
@@ -364,7 +436,7 @@ document.addEventListener('click', async ev=>{
       passwordResetForm($('#community-account-form [name="username"]')?.value || '');
     }
     else if(action==='retry')await route(false);
-    else if(action==='clear-filters'){state.q='';state.category='全部';state.status='all';renderList();}
+    else if(action==='clear-filters'){state.q='';state.category='全部';state.status='all';state.reviewFilter='all';renderList();}
     else if(action==='switch-account'){
       const buttons=[...modal.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);
       try{const result=await api('/login','POST',{username:button.dataset.username,password:'ThinkFirst2026!'});state.user=result.user;modal.close();await route(false);toast(`正在以${state.user.name}的身份体验`);}catch(err){$('#login-error').textContent=err.message;}finally{buttons.forEach(b=>b.disabled=false);}
@@ -372,6 +444,23 @@ document.addEventListener('click', async ev=>{
     else if(action==='logout'){await api('/logout','POST',{});state.user=null;modal.close();await route(false);toast('已退出账号');}
     else if(action==='decision')decisionModal();
     else if(action==='feedback')decisionModal(true);
+    else if(action==='export-decision')exportDecision();
+    else if(action==='review-filter'){state.reviewFilter=button.dataset.filter;renderList();}
+    else if(action==='review-preset'){
+      const input=$('#decision-form [name="review_on"]');
+      if(button.dataset.days==='clear')input.value='';
+      else {const when=new Date();when.setDate(when.getDate()+Number(button.dataset.days));input.value=journal.localDay(when);}
+    }
+    else if(action==='use-reason'){
+      const c=state.detail.comments.find(c=>c.id===Number(button.dataset.id));
+      const input=$('#decision-form [name="decision_reason"]');
+      if(c && input){
+        const quote=`参考 ${c.author_name} 的建议：“${c.body}”`;
+        const next=[input.value.trim(),quote].filter(Boolean).join('\n');
+        if(next.length>2000)toast('当前理由太长，请先精简再引用。');
+        else {input.value=next;input.focus();}
+      }
+    }
     else if(action==='reply-comment'){
       const comment = state.detail?.comments.find(item => item.id === Number(button.dataset.id));
       if (comment) setReplyTarget(comment);

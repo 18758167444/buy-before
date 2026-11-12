@@ -48,10 +48,12 @@ def test_independent_accounts_share_records_without_editing_each_other(community
     assert register(second, 'MEMBER_ONE').status_code == 409
     assert register(second, 'member_two').status_code == 201
     post = new_post(first)
+    assert not post['is_demo']
     url = f"/api/posts/{post['id']}"
     assert second.get(url).json['post']['id'] == post['id']
     assert mutate(second, 'POST', url + '/comments', {'body': '可以先借来试用', 'stance': 'alternative', 'experience': 'not_used'}).status_code == 201
     assert len(first.get(url).json['comments']) == 1
+    assert not first.get(url).json['comments'][0]['is_demo']
     assert mutate(second, 'PATCH', url, {'status': 'bought'}).status_code == 403
     assert mutate(first, 'PATCH', url, {'status': 'paused', 'feedback': '先借来试用'}).status_code == 200
     assert mutate(first, 'POST', '/api/logout', {}).status_code == 200

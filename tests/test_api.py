@@ -76,7 +76,7 @@ def test_post_lifecycle_ownership_and_restart(client, app):
     user = login(client)
     post = new_post(client)
     pid = post['id']
-    assert post['title'] == '想买一台平板' and not post['is_demo']
+    assert post['title'] == '想买一台平板' and post['is_demo']
     assert post['author_id'] == user['id'] and post['status'] == 'considering'
     assert client.get('/api/posts').json['posts'][0]['id'] == pid
     other = app.test_client()
@@ -132,7 +132,7 @@ def test_comment_permissions_helpful_and_cascade(client, app):
     res = mutate(author, 'POST', path + '/comments', {'body': '  借用一周再决定  ', 'stance': 'wait', 'experience': 'used'})
     assert res.status_code == 201
     comment = res.json['comment']
-    assert comment['body'] == '借用一周再决定' and not comment['is_demo']
+    assert comment['body'] == '借用一周再决定' and comment['is_demo']
     cp = f'/api/comments/{comment["id"]}'
     assert client.get(path).json['post']['comment_count'] == 1
     assert mutate(client, 'PATCH', cp, {'body': '冒充评论者'}).status_code == 403

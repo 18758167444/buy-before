@@ -5,7 +5,7 @@ import re
 import secrets
 import sqlite3
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from flask import Flask, current_app, jsonify, request, session
 from werkzeug.exceptions import HTTPException
@@ -14,7 +14,7 @@ from db import get_db, close_db, init_db
 from password_reset import reset_password
 
 POST_FIELDS = {'title', 'price', 'budget', 'purpose', 'reason', 'alternatives', 'category'}
-DECISION_FIELDS = {'status', 'decision_reason', 'feedback'}
+DECISION_FIELDS = {'status', 'decision_reason', 'feedback', 'review_on'}
 COMMENT_FIELDS = {'body', 'stance', 'experience', 'sticker'}
 STICKER_IDS = {'hold', 'following', 'thanks', 'agree', 'useful', 'trying'}
 CATEGORIES = {'数码设备', '宿舍生活', '学习用品', '兴趣爱好', '其他'}
@@ -127,6 +127,19 @@ def validate_post(data):
             result[key] = choice(value, CATEGORIES, '分类')
         elif key == 'status':
             result[key] = choice(value, {'considering', 'bought', 'paused', 'skipped'}, '决定状态')
+        elif key == 'review_on':
+            if value is None:
+                result[key] = None
+                continue
+            if not isinstance(value, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', value):
+                raise ApiError('回访日期须为 YYYY-MM-DD 格式。')
+            try:
+                parsed = date.fromisoformat(value)
+            except ValueError as exc:
+                raise ApiError('请选择有效的回访日期。') from exc
+            if not date(2000, 1, 1) <= parsed <= date(2100, 12, 31):
+                raise ApiError('回访日期须在 2000 至 2100 年之间。')
+            result[key] = value
         else:
             labels = {'title': '标题', 'purpose': '使用场景', 'reason': '犹豫原因', 'alternatives': '替代方案', 'decision_reason': '决定理由', 'feedback': '使用反馈'}
             maximum = 80 if key == 'title' else (2000 if key in DECISION_FIELDS else 1000)
@@ -354,8 +367,8 @@ def create_app(test_config=None):
         connection = get_db()
         with connection:
             cursor = connection.execute('''INSERT INTO posts
-                (author_id,title,price,budget,purpose,reason,alternatives,category,created_at,updated_at)
-                VALUES (?,?,?,?,?,?,?,?,?,?)''', (uid, data['title'], data['price'], data.get('budget'), data['purpose'], data['reason'], data['alternatives'], data['category'], stamp, stamp))
+                (author_id,title,price,budget,purpose,reason,alternatives,category,created_at,updated_at,is_demo)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?)''', (uid, data['title'], data['price'], data.get('budget'), data['purpose'], data['reason'], data['alternatives'], data['category'], stamp, stamp, not community))
         return jsonify(post=get_post(cursor.lastrowid)), 201
 
     @app.patch('/api/posts/<int:post_id>')
@@ -400,8 +413,8 @@ def create_app(test_config=None):
                 if parent is None or parent['post_id'] != post_id:
                     raise ApiError('这条回复已删除，或不属于当前讨论。')
             cursor = connection.execute('''INSERT INTO comments
-                (post_id,author_id,body,stance,experience,created_at,parent_id,sticker) VALUES (?,?,?,?,?,?,?,?)''',
-                (post_id, uid, message, data['stance'], data['experience'], now(), parent_id, sticker))
+                (post_id,author_id,body,stance,experience,created_at,parent_id,sticker,is_demo) VALUES (?,?,?,?,?,?,?,?,?)''',
+                (post_id, uid, message, data['stance'], data['experience'], now(), parent_id, sticker, not community))
         return jsonify(comment=get_comment(cursor.lastrowid)), 201
 
     @app.patch('/api/comments/<int:comment_id>')
