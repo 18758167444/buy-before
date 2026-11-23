@@ -1,19 +1,29 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="买前想想：说清需求，听听经验，为自己做决定。">
+  <meta name="theme-color" content="#f3e8da">
   <title>买前想想 · 把需求想清楚</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23166b60'/%3E%3Ctext x='32' y='44' font-size='40' text-anchor='middle' fill='white'%3E?%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%23972f2e'/%3E%3Cpath d='M18 14v20M30 14v20' stroke='%23fff1df' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
+  <script src="/static/theme.js?v=paper-1"></script>
   <link rel="stylesheet" href="/static/style.css?v=journal-1">
-  <script defer src="/static/decision-journal.js?v=journal-1"></script><script defer src="/static/app.js?v=journal-1"></script>
+  <link rel="stylesheet" href="/static/journal-theme.css?v=paper-1">
+  <script defer src="/static/decision-journal.js?v=journal-1"></script><script defer src="/static/app.js?v=paper-1"></script>
 </head>
 <body>
   <a class="skip" href="#main">跳到内容</a>
   <header class="topbar">
-    <a class="brand" href="#"><span class="brand-mark">想<span>?</span></span><span>买前想想<small>THINK BEFORE YOU BUY</small></span></a>
+    <a class="brand" href="#"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" width="24" height="24" fill="none"><path d="M11 8v16m9-16v16" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="26" cy="6" r="2" fill="#ffb471"/></svg></span><span>买前想想<small>THINK BEFORE YOU BUY</small></span></a>
     <div class="top-note">少一点纠结，多一点依据。</div>
-    <div class="top-actions"><span class="prototype-badge" id="mode-badge"></span><button id="account-btn" class="account-button">账号</button></div>
+    <div class="top-actions">
+      <span class="prototype-badge" id="mode-badge"></span>
+      <button id="theme-toggle" class="theme-toggle" type="button" aria-label="深色主题" aria-pressed="false" title="切换深浅主题">
+        <svg class="theme-light-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg>
+        <svg class="theme-dark-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.1A8.5 8.5 0 0 1 9.9 3.5a8.5 8.5 0 1 0 10.6 10.6Z"/></svg>
+      </button>
+      <button id="account-btn" class="account-button" type="button">账号</button>
+    </div>
   </header>
   <div class="shell">
     <aside class="sidebar">

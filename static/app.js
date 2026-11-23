@@ -86,13 +86,27 @@ function listResults() {
   container.innerHTML = posts.length ? `<div class="cards">${posts.map(card).join('')}</div>` : `<div class="empty"><h3>${state.view==='mine' && !state.posts.some(p=>p.author_id===state.user?.id)?'从一件想买的东西开始':'暂时没有符合条件的讨论'}</h3><p>${state.view==='mine' && !state.posts.some(p=>p.author_id===state.user?.id)?'说说你的需求，让大家帮你一起想想。':'这里暂时没有匹配记录，可以清除筛选后查看全部。'}</p><button class="primary" data-action="${state.view==='mine' && !state.posts.some(p=>p.author_id===state.user?.id)?'new':'clear-filters'}">${state.view==='mine' && !state.posts.some(p=>p.author_id===state.user?.id)?'发起第一条讨论':'清除筛选'}</button></div>`;
 }
 
+function homeHero() {
+  return `<section class="hero journal-hero">
+    <div class="journal-hero-copy">
+      <div class="eyebrow">买前决策手账</div>
+      <h1>想买之前，<em>先想清楚。</em></h1>
+      <p>写下用途、预算和顾虑，听听别人的经验，再做自己的决定。</p>
+    </div>
+    <div class="journal-hero-mark" aria-hidden="true">
+      <div class="journal-paper"><span>考虑清单</span><i></i><i></i><i></i></div>
+      <div class="journal-stamp"><span>先想</span><span>再买</span></div>
+    </div>
+  </section>`;
+}
+
 function renderList() {
   state.detail=null;
   if (state.view === 'mine' && !state.user) {
     $('#main').innerHTML='<div class="empty"><h2>你的每一次购买思考，都值得留下</h2><p>选择一个演示账号，查看它的购买清单。</p><button class="primary" data-action="login">选择演示账号</button></div>'; return;
   }
   const heading=state.view==='mine'?'我的购买清单':state.view==='feedback'?'后来怎么样了':'大家正在想买什么';
-  const hero=state.view==='all'?`<section class="hero"><div><div class="eyebrow">A LITTLE PAUSE. A BETTER CHOICE.</div><h1>下单之前，<br><em>一起想清楚。</em></h1><p>说说你的需求，听听别人的经验。<br>让每一次购买，都有自己的理由。</p></div><div class="hero-art" aria-hidden="true"><div class="receipt"><i></i><i></i><i></i><b>?</b></div><div class="receipt-stamp">需要吗<br>适合吗</div></div></section>`:`<div class="personal-heading"><div class="eyebrow">${state.view==='mine'?'YOUR DECISIONS':'AFTER THE DECISION'}</div><h1>${heading}</h1><p>${state.view==='mine'?'把犹豫、理由和最后的决定，都记录在这里。':'买后的真实感受，或没买后的生活，都是下一次选择的参考。'}</p></div>`;
+  const hero=state.view==='all'?homeHero():`<div class="personal-heading"><div class="eyebrow">${state.view==='mine'?'YOUR DECISIONS':'AFTER THE DECISION'}</div><h1>${heading}</h1><p>${state.view==='mine'?'把犹豫、理由和最后的决定，都记录在这里。':'买后的真实感受，或没买后的生活，都是下一次选择的参考。'}</p></div>`;
   $('#main').innerHTML=`<div class="content-layout"><div>${hero}<div class="section-heading"><h2>${state.view==='all'?heading:'讨论记录'}</h2><button class="primary" data-action="new">＋ 发起讨论</button></div><div class="search-row"><label class="search-wrap"><span aria-hidden="true">⌕</span><input id="search" aria-label="搜索商品或需求" placeholder="搜索商品，或你正在纠结的需求…" value="${e(state.q)}" maxlength="100"></label><select id="sort" class="sort-select" aria-label="排序方式">${options({new:'最新发布',discussion:'讨论最多'},state.sort)}</select></div><div class="chips" role="group" aria-label="商品分类">${['全部',...categories].map(c=>`<button class="chip ${state.category===c?'active':''}" data-category="${c}" aria-pressed="${state.category===c}">${c}</button>`).join('')}</div><div class="filter-row"><span>共 <b id="result-count" class="result-count">0</b> 条讨论</span><select id="status-filter" aria-label="购买状态筛选">${options({all:'所有状态',...statuses},state.status)}</select></div><div id="results"></div></div>${guideRail()}</div>`;
   $('#search').addEventListener('input',ev=>{state.q=ev.target.value;listResults();});
   $('#sort').addEventListener('change',ev=>{state.sort=ev.target.value;listResults();});
@@ -273,10 +287,11 @@ async function route(scroll=true) {
   if (state.community && !state.user) {
     state.posts = [];
     state.detail = null;
-    $('#main').innerHTML = `<section class="empty"><h2>欢迎来到买前想想</h2>
-      <p>和同学一起讨论想买的东西。登录后可以浏览帖子、发表建议和记录购买决定。</p>
+    $('#main').innerHTML = `<div class="journal-welcome">${homeHero()}
+      <section class="empty"><h2>欢迎来到买前想想</h2>
+      <p>登录后可以浏览讨论、分享建议和记录购买决定。</p>
       <button class="primary" data-action="login">登录</button>
-      <button class="secondary" data-action="register">用邀请码注册</button></section>`;
+      <button class="secondary" data-action="register">用邀请码注册</button></section></div>`;
     return;
   }
   $('#main').innerHTML='<div class="loading">正在读取讨论…</div>';

@@ -8,6 +8,7 @@ OUTPUT = ROOT.parent / 'buy-before-hosting.zip'
 FILES = (
     'app.py', 'db.py', 'seed.py', 'password_reset.py', 'community_server.py',
     'static/index.html', 'static/style.css', 'static/app.js', 'static/stickers.svg', 'static/decision-journal.js',
+    'static/journal-theme.css', 'static/theme.js',
     'scripts/issue_reset_code.py',
     'deploy/pythonanywhere.py', 'deploy/requirements.txt', 'deploy/部署说明.md',
 )
