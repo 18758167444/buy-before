@@ -212,13 +212,11 @@ def create_app(test_config=None):
     app.config.update(DATABASE=os.environ.get('BUYBEFORE_DB', str(Path(app.instance_path) / 'buybefore.sqlite')),
                       SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax',
                       MAX_CONTENT_LENGTH=64 * 1024, COMMUNITY_MODE=False,
-                      INVITE_CODE='', TRUST_CLOUDFLARE=False)
+                      TRUST_CLOUDFLARE=False)
     if test_config:
         app.config.update(test_config)
     community = app.config['COMMUNITY_MODE']
     if community:
-        if len(app.config['INVITE_CODE']) < 16:
-            raise ValueError('Set a private community invitation of at least 16 characters.')
         app.config['SESSION_COOKIE_NAME'] = 'buybefore_community'
     if not app.config.get('SECRET_KEY'):
         secret_name = 'community-session-secret' if community else 'session-secret'
@@ -284,12 +282,10 @@ def create_app(test_config=None):
     def register():
         if not community:
             raise ApiError('请从社区入口注册。', 404)
-        fields = {'username', 'name', 'password', 'invite'}
-        data = body(fields, fields)
+        fields = {'username', 'name', 'password'}
+        # Older open tabs may still send the retired field.
+        data = body(fields | {'invite'}, fields)
         limit_auth_attempt(f'register-ip:{client_address()}', 20)
-        invite = text_field(data['invite'], '邀请码', 128)
-        if not secrets.compare_digest(invite.encode(), app.config['INVITE_CODE'].encode()):
-            raise ApiError('邀请码不正确。', 403)
         username = normalized_username(data['username'])
         if re.fullmatch(r'demo\d+', username):
             raise ApiError('此用户名不可用。')

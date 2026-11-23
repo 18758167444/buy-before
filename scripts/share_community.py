@@ -1,4 +1,4 @@
-"""Run the invitation-only community and create a temporary HTTPS link."""
+"""Run the community and create a temporary HTTPS link."""
 import argparse
 import os
 from pathlib import Path
@@ -70,7 +70,8 @@ def run(port):
                     url = match.group()
                     url_file.write_text(url + '\n', encoding='ascii')
                     print(f'Temporary community URL: {url}', flush=True)
-                    print('Invitation: instance/community-invite.txt. Press Ctrl+C to stop sharing.', flush=True)
+                    print('Visitors can register or sign in to browse the community. Press Ctrl+C to stop sharing.',
+                          flush=True)
                     break
                 time.sleep(.5)
             else:

@@ -291,7 +291,7 @@ async function route(scroll=true) {
       <section class="empty"><h2>欢迎来到买前想想</h2>
       <p>登录后可以浏览讨论、分享建议和记录购买决定。</p>
       <button class="primary" data-action="login">登录</button>
-      <button class="secondary" data-action="register">用邀请码注册</button></section></div>`;
+      <button class="secondary" data-action="register">注册账号</button></section></div>`;
     return;
   }
   $('#main').innerHTML='<div class="loading">正在读取讨论…</div>';
@@ -328,10 +328,8 @@ function loginModal() {
 
 function communityAccountForm(registering, username = '', status = '') {
   const title = registering ? '注册社区账号' : '登录买前想想';
-  const description = registering ? '填写组内邀请码，并设置自己的用户名和密码。' : '使用自己的账号查看社区讨论。';
-  const extraFields = registering ? `<label class="form-field">社区邀请码
-      <input name="invite" type="password" maxlength="128" autocomplete="off" required></label>
-    <label class="form-field">公开昵称<input name="name" maxlength="24" required></label>` : '';
+  const description = registering ? '设置公开昵称、用户名和密码。注册后即可进入社区。' : '使用自己的账号查看社区讨论。';
+  const extraFields = registering ? `<label class="form-field">公开昵称<input name="name" maxlength="24" autocomplete="nickname" required></label>` : '';
   openModal(title, description, `<form id="community-account-form">
     ${status ? `<p class="field-hint" role="status">${e(status)}</p>` : ''}
     ${extraFields}
@@ -343,7 +341,7 @@ function communityAccountForm(registering, username = '', status = '') {
     ${registering ? '' : '<button class="text-button" type="button" data-action="forgot-password">忘记密码？</button>'}
     <div class="form-error" role="alert"></div>
     <div class="form-actions"><button class="secondary" type="button" data-action="${registering ? 'login' : 'register'}">
-      ${registering ? '已有账号' : '用邀请码注册'}</button>
+      ${registering ? '已有账号' : '注册账号'}</button>
       <button class="primary" type="submit">${registering ? '注册并登录' : '登录'}</button></div></form>`);
   const form = $('#community-account-form');
   form.addEventListener('submit', async event => {
@@ -488,7 +486,7 @@ document.addEventListener('click', async ev=>{
     else if(action==='delete-comment')deleteModal(Number(button.dataset.id));
     else if(action==='delete-post')deleteModal();
     else if(action==='helpful'){button.disabled=true;await api(`/comments/${button.dataset.id}`,'PATCH',{helpful:button.dataset.value==='true'});await route(false);}
-    else if(action==='about')openModal('买前想想','一个帮大学生理清购买需求的讨论社区。',`<p>这里希望每条建议都说明理由，让购买决定回到个人的真实需求。</p><div class="about-flow"><b>发布需求</b> → <b>参与讨论</b> → <b>记录决定</b> → <b>后续反馈</b></div><p class="dialog-note">${state.community ? '邀请制社区内测。帖子与评论对社区成员可见，请勿发布私人联系方式。' : '课程比赛演示版。预置内容为虚构模拟案例，演示账号可切换。'}</p><button class="primary" data-action="close">了解了</button>`);
+    else if(action==='about')openModal('买前想想','一个帮大学生理清购买需求的讨论社区。',`<p>这里希望每条建议都说明理由，让购买决定回到个人的真实需求。</p><div class="about-flow"><b>发布需求</b> → <b>参与讨论</b> → <b>记录决定</b> → <b>后续反馈</b></div><p class="dialog-note">${state.community ? '社区开放注册。帖子与评论对已登录的成员可见，请勿发布私人联系方式。' : '课程比赛演示版。预置内容为虚构模拟案例，演示账号可切换。'}</p><button class="primary" data-action="close">了解了</button>`);
   }catch(err){toast(err.message);button.disabled=false;}
 });
 $('#account-btn').addEventListener('click',loginModal);

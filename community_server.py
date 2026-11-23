@@ -1,8 +1,7 @@
-"""Separate Flask entry point for the invite-only community."""
+"""Separate Flask entry point for the registered-user community."""
 import argparse
 import os
 from pathlib import Path
-import secrets
 
 from app import create_app
 
@@ -11,19 +10,8 @@ INSTANCE = Path(__file__).resolve().parent / 'instance'
 
 
 def create_community(*, https=True, trust_cloudflare=False):
-    invite = os.environ.get('BUYBEFORE_INVITE_CODE')
-    if invite is None:
-        INSTANCE.mkdir(exist_ok=True)
-        invite_path = INSTANCE / 'community-invite.txt'
-        try:
-            with invite_path.open('x', encoding='ascii') as file:
-                file.write(secrets.token_urlsafe(18) + '\n')
-        except FileExistsError:
-            pass
-        invite = invite_path.read_text(encoding='ascii').strip()
     return create_app({
         'COMMUNITY_MODE': True,
-        'INVITE_CODE': invite,
         'DATABASE': os.environ.get('BUYBEFORE_COMMUNITY_DB', str(INSTANCE / 'community.sqlite')),
         'SECRET_KEY': os.environ.get('BUYBEFORE_COMMUNITY_SECRET'),
         'SESSION_COOKIE_SECURE': https,
