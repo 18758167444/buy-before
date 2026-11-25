@@ -151,10 +151,86 @@ function evidenceHTML(post, comments) {
     <p class="evidence-footnote">按发言者自选类型整理，同一人可多次发言；不计作者回应和纯表情，不代表投票结果或 AI 判断。</p></section>`;
 }
 
+function trialHTML({post, comments, trial}, owner) {
+  if (!trial && !owner) return '';
+  let content;
+  if (!trial) {
+    content = `<p>先借用、租用，或用手头的东西试一试。记下你预计会用几次，回来和实际次数对一对。</p>
+      <button class="secondary" data-action="start-trial">开始小实验</button>`;
+  } else {
+    const source = comments.find(comment => comment.id === trial.source_comment_id);
+    const finished = trial.actual != null;
+    content = `<p class="trial-plan">${e(trial.plan)}</p>
+      ${source ? `<button class="text-button trial-source" data-action="view-parent" data-id="${source.id}">查看 ${e(source.author_name)} 的原建议 ↗</button>` : ''}
+      <dl class="trial-counts"><div><dt>预计使用</dt><dd>${e(trial.expected)} 次</dd></div>
+        <div><dt>实际使用</dt><dd>${finished ? `${e(trial.actual)} 次` : '待记录'}</dd></div></dl>
+      ${finished ? `<p class="trial-note"><strong>试后的发现</strong>${e(trial.note)}</p>` : ''}
+      <small>由发帖人自述${finished ? ' · 已记录结果' : ' · 试用进行中'}</small>
+      ${owner ? (finished
+        ? '<div class="trial-actions"><button class="secondary" data-action="decision">根据结果记录决定</button><button class="text-button" data-action="edit-trial-result">更正结果</button></div>'
+        : '<div class="trial-actions"><button class="secondary" data-action="finish-trial">记录试用结果</button><button class="text-button" data-action="edit-trial-plan">修改计划</button></div>') : ''}`;
+  }
+  return `<section id="purchase-trial" class="trial-card" aria-labelledby="trial-title">
+    <div class="trial-heading"><h2 id="trial-title" tabindex="-1">买前小实验</h2>${sample(post.is_demo)}</div>
+    ${content}</section>`;
+}
+
+const trialTitles = {
+  'start-trial': '开始买前小实验',
+  'edit-trial-plan': '修改实验计划',
+  'finish-trial': '记录试用结果',
+  'edit-trial-result': '更正试用结果'
+};
+
+function trialModal(action, source) {
+  if (!state.detail || state.user?.id !== state.detail.post.author_id) return;
+  const {post, trial} = state.detail;
+  const allowed = !trial ? ['start-trial'] :
+    trial.actual == null ? ['edit-trial-plan', 'finish-trial'] : ['edit-trial-result'];
+  if (!allowed.includes(action)) return;
+  const recordingResult = action === 'finish-trial' || action === 'edit-trial-result';
+  const editing = action === 'edit-trial-plan' || action === 'edit-trial-result';
+  const previous = action === 'edit-trial-result' ? {actual: trial.actual, note: trial.note}
+    : trial ? {plan: trial.plan, expected: trial.expected} : null;
+  const plan = source ? source.body.slice(0, 300).replace(/[\uD800-\uDBFF]$/u, '') : '';
+  const fields = recordingResult
+    ? `<p class="dialog-note trial-context"><strong>原计划 · 预计 ${e(trial.expected)} 次</strong>${e(trial.plan)}</p>
+      <label class="form-field">实际用了几次<input name="actual" type="number" inputmode="numeric" min="0" max="999" step="1" required value="${e(trial.actual)}"></label>
+      <label class="form-field">试后的发现<textarea name="note" maxlength="500" rows="3" required placeholder="哪些场合用得上？哪些时候还是更喜欢原来的办法？">${e(trial.note)}</textarea></label>`
+    : `${source ? `<p class="field-hint">来自 ${e(source.author_name)} 的建议。把它改成你准备亲自做的事。</p>` : ''}
+      <label class="form-field">准备怎么试，试多久<textarea name="plan" maxlength="300" rows="3" required placeholder="例如：借室友的平板一周，用来做课堂笔记">${e(trial?.plan ?? plan)}</textarea></label>
+      <label class="form-field">这段时间预计用几次<input name="expected" type="number" inputmode="numeric" min="1" max="999" step="1" required value="${e(trial?.expected)}"></label>`;
+  const hint = recordingResult ? '记录结果后，原计划和预计次数会保留。购买决定由你单独记录。' : '保存后可以修改计划，直到你记录试用结果。';
+  openModal(trialTitles[action], '', `<form id="trial-form">${fields}
+    <p class="field-hint">${hint}${post.is_demo ? '本次为模拟案例。' : '实验对本帖读者可见。'}</p>
+    <div class="form-error" role="alert"></div><div class="form-actions">
+      <button class="secondary" type="button" data-action="close">取消</button>
+      <button class="primary" type="submit">${recordingResult ? '保存结果' : '保存实验计划'}</button></div></form>`);
+  const form = $('#trial-form');
+  form.querySelector('input, textarea').focus();
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    await submit(form, async () => {
+      const fields = form.elements;
+      const payload = recordingResult
+        ? {actual: fields.actual.valueAsNumber, note: fields.note.value.trim()}
+        : {plan: fields.plan.value.trim(), expected: fields.expected.valueAsNumber};
+      if (previous) payload.previous = previous;
+      else payload.source_comment_id = source?.id ?? null;
+      await api(`/posts/${post.id}/trial${recordingResult ? '/result' : ''}`, editing ? 'PATCH' : 'POST', payload);
+      if (form.isConnected) modal.close();
+      if (location.hash !== `#post/${post.id}`) return;
+      await route(false);
+      $('#trial-title')?.focus();
+      toast(recordingResult ? '试用结果已保存' : '实验计划已保存，试过再回来记录');
+    });
+  });
+}
+
 function exportDecision() {
   if (!state.detail) return;
   const {post,comments} = state.detail;
-  const blob = new Blob(['\ufeff',journal.exportText(post, comments, location.href)], {type:'text/plain;charset=utf-8'});
+  const blob = new Blob(['\ufeff',journal.exportText(post, comments, location.href, state.detail.trial)], {type:'text/plain;charset=utf-8'});
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href=url; link.download=`买前想想-讨论${post.id}-思考记录.txt`;
@@ -207,6 +283,7 @@ function commentHTML(c,p,parent) {
     <div class="comment-foot"><span>${c.experience==='used'?'用过类似产品 · 用户自述':'未使用 · 观点参考'}${c.helpful?' · <b class="helpful-badge">作者觉得有帮助</b>':''}</span>
       <div class="comment-controls"><button class="text-button" data-action="reply-comment" data-id="${c.id}">回复</button>
       ${owner?`<button class="text-button" data-action="helpful" data-id="${c.id}" data-value="${!c.helpful}">${c.helpful?'取消有帮助':'标记有帮助'}</button>`:''}
+      ${owner && !mine && c.body.trim() && !state.detail.trial ? `<button class="text-button" data-action="start-trial" data-id="${c.id}">用这条建议做实验</button>` : ''}
       ${mine?`<button class="text-button" data-action="edit-comment" data-id="${c.id}">编辑</button><button class="text-button danger" data-action="delete-comment" data-id="${c.id}">删除</button>`:''}</div>
     </div></article>`;
 }
@@ -265,7 +342,7 @@ function focusComment(id) {
 function renderDetail(data) {
   state.detail=data; const p=data.post, comments=data.comments, owner=state.user?.id===p.author_id;
   const reason=p.decision_reason||'还没有补充决定理由。';
-  $('#main').innerHTML=`<a class="back-link" href="#">← 返回购买讨论</a><div class="content-layout detail-layout"><div><article class="detail-card"><div class="detail-meta"><span class="tag">${e(p.category)}</span>${badge(p)}${sample(p.is_demo)}</div><div class="detail-title">${productArt(p.title,p.category)}<div><h1>${e(p.title)}</h1><div class="byline muted">${avatar(p.author_name)}<small>${e(p.author_name)} · ${date(p.created_at)} 发起</small></div></div></div><div class="decision-shortcuts">${owner?'<button class="primary" data-action="decision">去记录决定</button><button class="secondary" data-action="feedback">去写后续</button>':''}<button class="secondary" data-action="export-decision">导出思考记录 ↓</button></div>${reviewNote(p)}<div class="detail-price"><div><small>参考价格</small><strong>${money(p.price)}</strong></div><div><small>我的预算</small><strong class="budget-value">${money(p.budget)}</strong></div></div><section class="detail-section"><h3>我打算用它做什么</h3><p>${e(p.purpose)}</p></section><section class="detail-section"><h3>想买的理由与犹豫之处</h3><p>${e(p.reason)}</p></section><section class="detail-section"><h3>我现在有什么替代品</h3><p>${e(p.alternatives)}</p></section>${owner?'<div class="detail-actions"><button class="secondary" data-action="edit-post">编辑购买需求</button><button class="text-button danger" data-action="delete-post">删除这条讨论</button></div>':''}</article>${evidenceHTML(p,comments)}${discussionHTML(p,comments)}</div><aside class="rail"><section class="guide-card"><div class="eyebrow">DECISION JOURNAL</div><h3>这次购买，走到哪一步了</h3><ol class="timeline"><li class="done"><b>说清购买需求</b><p>${date(p.created_at)} · 发起讨论</p></li><li class="${comments.length?'done':''}"><b>听听不同的理由</b><p>${comments.length} 条建议，结合自己的情况判断</p></li><li class="${p.status!=='considering'?'done':''}"><b>${e(statuses[p.status])}</b><p>${e(reason)}</p></li><li class="${p.feedback?'done':''}"><b>回来分享后续</b><p>${e(p.feedback||'使用之后，或决定不买后，留下新的感受。')}</p></li></ol>${owner?'<button class="primary" data-action="decision">记录我的决定</button><button class="secondary" data-action="feedback">补充后续体验</button>':''}</section><section class="gentle-card"><div class="quote">“</div><h3>建议可以不同，<br>决定留给自己。</h3><p>使用经验为用户自述，不代表已验证购买。</p></section>${p.is_demo?'<p class="rail-note">本帖及带标记的评论、后续反馈均为虚构演示素材，不是实际调研结果。</p>':''}</aside></div>`;
+  $('#main').innerHTML=`<a class="back-link" href="#">← 返回购买讨论</a><div class="content-layout detail-layout"><div><article class="detail-card"><div class="detail-meta"><span class="tag">${e(p.category)}</span>${badge(p)}${sample(p.is_demo)}</div><div class="detail-title">${productArt(p.title,p.category)}<div><h1>${e(p.title)}</h1><div class="byline muted">${avatar(p.author_name)}<small>${e(p.author_name)} · ${date(p.created_at)} 发起</small></div></div></div><div class="decision-shortcuts">${owner?'<button class="primary" data-action="decision">去记录决定</button><button class="secondary" data-action="feedback">去写后续</button>':''}<button class="secondary" data-action="export-decision">导出思考记录 ↓</button></div>${reviewNote(p)}<div class="detail-price"><div><small>参考价格</small><strong>${money(p.price)}</strong></div><div><small>我的预算</small><strong class="budget-value">${money(p.budget)}</strong></div></div><section class="detail-section"><h3>我打算用它做什么</h3><p>${e(p.purpose)}</p></section><section class="detail-section"><h3>想买的理由与犹豫之处</h3><p>${e(p.reason)}</p></section>${p.alternatives ? `<section class="detail-section"><h3>我现在有什么替代品</h3><p>${e(p.alternatives)}</p></section>` : ''}${owner?'<div class="detail-actions"><button class="secondary" data-action="edit-post">编辑购买需求</button><button class="text-button danger" data-action="delete-post">删除这条讨论</button></div>':''}</article>${trialHTML(data,owner)}${evidenceHTML(p,comments)}${discussionHTML(p,comments)}</div><aside class="rail"><section class="guide-card"><div class="eyebrow">DECISION JOURNAL</div><h3>这次购买，走到哪一步了</h3><ol class="timeline"><li class="done"><b>说清购买需求</b><p>${date(p.created_at)} · 发起讨论</p></li><li class="${comments.length?'done':''}"><b>听听不同的理由</b><p>${comments.length} 条建议，结合自己的情况判断</p></li><li class="${p.status!=='considering'?'done':''}"><b>${e(statuses[p.status])}</b><p>${e(reason)}</p></li><li class="${p.feedback?'done':''}"><b>回来分享后续</b><p>${e(p.feedback||'使用之后，或决定不买后，留下新的感受。')}</p></li></ol>${owner?'<button class="primary" data-action="decision">记录我的决定</button><button class="secondary" data-action="feedback">补充后续体验</button>':''}</section><section class="gentle-card"><div class="quote">“</div><h3>建议可以不同，<br>决定留给自己。</h3><p>使用经验为用户自述，不代表已验证购买。</p></section>${p.is_demo?'<p class="rail-note">本帖及带标记的评论、后续反馈均为虚构演示素材，不是实际调研结果。</p>':''}</aside></div>`;
   const form = $('#comment-form');
   if (form) form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -384,7 +461,7 @@ function passwordResetForm(username) {
 function postModal(edit=false) {
   if(!state.user){loginModal();return;}
   const p=edit?state.detail.post:{};
-  openModal(edit?'编辑购买需求':'发起一条购买讨论','多说一点你的实际需要，大家才能给出更适合你的建议。',`<form id="post-form"><label class="form-field">想买什么 <input name="title" placeholder="例如：一副适合通勤的降噪耳机" maxlength="80" required value="${e(p.title)}"></label><div class="form-two"><label class="form-field">参考价格（元）<input name="price" type="number" min="0" max="10000000" step="0.01" required placeholder="例如 499" value="${e(p.price)}"></label><label class="form-field">预算（元，可选）<input name="budget" type="number" min="0" max="10000000" step="0.01" placeholder="你愿意花多少" value="${e(p.budget)}"></label></div><label class="form-field">商品分类<select name="category">${options(Object.fromEntries(categories.map(c=>[c,c])),p.category||'数码设备')}</select></label><label class="form-field">准备用来做什么<textarea name="purpose" maxlength="1000" required placeholder="使用场景、频率，以及它能解决的问题">${e(p.purpose)}</textarea></label><label class="form-field">想买的理由与犹豫之处<textarea name="reason" maxlength="1000" required placeholder="是实际需要，还是某个功能、优惠让你心动？">${e(p.reason)}</textarea></label><label class="form-field">现在有什么替代品<textarea name="alternatives" maxlength="1000" required placeholder="已有设备、借用或其他办法；没有也可以直接写没有">${e(p.alternatives)}</textarea></label><div class="form-error" role="alert"></div><div class="form-actions"><button class="secondary" type="button" data-action="close">取消</button><button class="primary" type="submit">${edit?'保存修改':'发布讨论'}</button></div></form>`);
+  openModal(edit?'编辑购买需求':'发起一条购买讨论','多说一点你的实际需要，大家才能给出更适合你的建议。',`<form id="post-form"><label class="form-field">想买什么 <input name="title" placeholder="例如：一副适合通勤的降噪耳机" maxlength="80" required value="${e(p.title)}"></label><div class="form-two"><label class="form-field">参考价格（元）<input name="price" type="number" min="0" max="10000000" step="0.01" required placeholder="例如 499" value="${e(p.price)}"></label><label class="form-field">预算（元，可选）<input name="budget" type="number" min="0" max="10000000" step="0.01" placeholder="你愿意花多少" value="${e(p.budget)}"></label></div><label class="form-field">商品分类<select name="category">${options(Object.fromEntries(categories.map(c=>[c,c])),p.category||'数码设备')}</select></label><label class="form-field">准备用来做什么<textarea name="purpose" maxlength="1000" required placeholder="使用场景、频率，以及它能解决的问题">${e(p.purpose)}</textarea></label><label class="form-field">想买的理由与犹豫之处<textarea name="reason" maxlength="1000" required placeholder="是实际需要，还是某个功能、优惠让你心动？">${e(p.reason)}</textarea></label><label class="form-field">现在有什么替代品（可选）<textarea name="alternatives" maxlength="1000" placeholder="例如已有设备、借用或租用，也可以稍后补充">${e(p.alternatives)}</textarea></label><div class="form-error" role="alert"></div><div class="form-actions"><button class="secondary" type="button" data-action="close">取消</button><button class="primary" type="submit">${edit?'保存修改':'发布讨论'}</button></div></form>`);
   const form=$('#post-form');form.addEventListener('submit',async ev=>{ev.preventDefault();await submit(form,async()=>{const data=Object.fromEntries(new FormData(form));data.price=Number(data.price);data.budget=data.budget===''?null:Number(data.budget);const result=await api(edit?`/posts/${p.id}`:'/posts',edit?'PATCH':'POST',data);modal.close();if(location.hash===`#post/${result.post.id}`)await route(false);else location.hash=`post/${result.post.id}`;toast(edit?'购买需求已更新':'讨论已发布，欢迎不同的理由');});});
 }
 
@@ -395,6 +472,11 @@ function decisionModal(feedback=false) {
   if (!feedback) {
     const helpful = state.detail.comments.filter(c=>c.helpful && c.body && c.author_id!==p.author_id);
     const field = form.querySelector('[name="decision_reason"]').closest('label');
+    if (state.detail.trial?.actual != null) {
+      const trial = state.detail.trial;
+      field.insertAdjacentHTML('afterend', `<div class="reason-sources"><p>你预计使用 ${e(trial.expected)} 次，实际使用 ${e(trial.actual)} 次。</p>
+        <button type="button" class="reason-source" data-action="use-trial-result">把试用结果写进理由</button></div>`);
+    }
     if (helpful.length) field.insertAdjacentHTML('afterend', `<div class="reason-sources"><p>哪些建议影响了你？点击带入理由，再补充自己的判断。</p>
       ${helpful.slice(0,5).map(c=>`<button type="button" class="reason-source" data-action="use-reason" data-id="${c.id}">${e(c.author_name)}：${e(c.body.slice(0,80))}${c.body.length>80?'…':''}</button>`).join('')}</div>`);
     form.querySelector('.form-actions').insertAdjacentHTML('beforebegin', `<label class="form-field">预约回访日期（可选）
@@ -455,6 +537,10 @@ document.addEventListener('click', async ev=>{
       try{const result=await api('/login','POST',{username:button.dataset.username,password:'ThinkFirst2026!'});state.user=result.user;modal.close();await route(false);toast(`正在以${state.user.name}的身份体验`);}catch(err){$('#login-error').textContent=err.message;}finally{buttons.forEach(b=>b.disabled=false);}
     }
     else if(action==='logout'){await api('/logout','POST',{});state.user=null;modal.close();await route(false);toast('已退出账号');}
+    else if (Object.hasOwn(trialTitles, action)) {
+      const source = state.detail?.comments.find(comment => comment.id === Number(button.dataset.id));
+      trialModal(action, source);
+    }
     else if(action==='decision')decisionModal();
     else if(action==='feedback')decisionModal(true);
     else if(action==='export-decision')exportDecision();
@@ -463,6 +549,18 @@ document.addEventListener('click', async ev=>{
       const input=$('#decision-form [name="review_on"]');
       if(button.dataset.days==='clear')input.value='';
       else {const when=new Date();when.setDate(when.getDate()+Number(button.dataset.days));input.value=journal.localDay(when);}
+    }
+    else if (action === 'use-trial-result') {
+      const trial = state.detail?.trial, input = $('#decision-form [name="decision_reason"]');
+      if (trial?.actual != null && input) {
+        const result = `试用计划：${trial.plan}。预计使用 ${trial.expected} 次，实际使用 ${trial.actual} 次。试后的发现：${trial.note}`;
+        if (!input.value.includes(result)) {
+          const next = [input.value.trim(), result].filter(Boolean).join('\n');
+          if (next.length > input.maxLength) { toast('当前理由太长，请先精简再引用。'); return; }
+          input.value = next;
+        }
+        input.focus();
+      }
     }
     else if(action==='use-reason'){
       const c=state.detail.comments.find(c=>c.id===Number(button.dataset.id));

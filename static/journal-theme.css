@@ -515,6 +515,43 @@ dialog { background: var(--surface); }
 .budget-check,
 .feedback-excerpt { border-left: 2px solid var(--control-line); }
 
+.trial-card {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  min-width: 0;
+  margin: 18px 0;
+  padding: clamp(16px, 3vw, 26px);
+  border: 1px solid var(--note-line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--note-paper);
+  color: var(--ink);
+  box-shadow: var(--paper-shadow);
+  overflow-wrap: anywhere;
+}
+
+.trial-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; }
+.trial-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.trial-heading h2 { margin: 0; font: 700 22px/1.4 var(--serif); scroll-margin-block-start: calc(var(--bar-height) + 60px); }
+.trial-heading h2:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.trial-card p { margin: 0; line-height: 1.65; }
+.trial-card small, .trial-counts dt { color: var(--muted); }
+.trial-card .trial-source { max-width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.trial-plan, .trial-note, .trial-context { white-space: pre-wrap; overflow-wrap: anywhere; }
+.trial-note strong, .trial-context strong { display: block; }
+
+.trial-counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 380px);
+  margin: 0;
+  border-block: 1px dashed var(--note-line);
+}
+.trial-counts div { padding: 8px 0; }
+.trial-counts dt { font-size: 13px; }
+.trial-counts dd { margin: 2px 0 0; font-size: 19px; font-weight: 650; font-variant-numeric: tabular-nums; }
+
 .evidence-quote:hover,
 .account-card:hover,
 .review-filter:hover { background: var(--surface-soft); }

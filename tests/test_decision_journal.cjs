@@ -40,3 +40,16 @@ test('export preserves source remarks, simulation labels, links and sticker-only
   assert.ok(result.includes('并非 AI 判断'));
   assert.ok(journal.exportText({...post,is_demo:false}, [{...comments[0],is_demo:true}], '').includes('模拟评论'));
 });
+
+test('export includes trial forecast, linked advice and zero-use result without changing decision', () => {
+  const trial = {plan:'借平板一周记笔记', expected:4, actual:0, note:'一周只用了纸笔', source_comment_id:2};
+  const result = journal.exportText(post, comments, '', trial);
+  for (const expected of ['借平板一周记笔记','预计使用：4 次','实际使用：0 次','一周只用了纸笔','原评论 #2','暂缓购买']) {
+    assert.ok(result.includes(expected), expected);
+  }
+  assert.ok(!journal.exportText(post, comments, '').includes('买前小实验'));
+  const pending = journal.exportText({...post,alternatives:''}, [], '', {...trial,actual:null,note:null,source_comment_id:null});
+  assert.ok(pending.includes('等待记录结果'));
+  assert.ok(pending.includes('已有替代品：未填写'));
+  assert.ok(!pending.includes('实际使用：0 次'));
+});

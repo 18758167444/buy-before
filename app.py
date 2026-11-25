@@ -16,6 +16,8 @@ from password_reset import reset_password
 POST_FIELDS = {'title', 'price', 'budget', 'purpose', 'reason', 'alternatives', 'category'}
 DECISION_FIELDS = {'status', 'decision_reason', 'feedback', 'review_on'}
 COMMENT_FIELDS = {'body', 'stance', 'experience', 'sticker'}
+TRIAL_PLAN_FIELDS = {'plan', 'expected'}
+TRIAL_RESULT_FIELDS = {'actual', 'note'}
 STICKER_IDS = {'hold', 'following', 'thanks', 'agree', 'useful', 'trying'}
 CATEGORIES = {'数码设备', '宿舍生活', '学习用品', '兴趣爱好', '其他'}
 
@@ -143,7 +145,7 @@ def validate_post(data):
         else:
             labels = {'title': '标题', 'purpose': '使用场景', 'reason': '犹豫原因', 'alternatives': '替代方案', 'decision_reason': '决定理由', 'feedback': '使用反馈'}
             maximum = 80 if key == 'title' else (2000 if key in DECISION_FIELDS else 1000)
-            result[key] = text_field(value, labels[key], maximum, key in DECISION_FIELDS)
+            result[key] = text_field(value, labels[key], maximum, key == 'alternatives' or key in DECISION_FIELDS)
     return result
 
 
@@ -193,6 +195,35 @@ def get_comment(comment_id):
     if not row:
         raise ApiError('这条建议不存在或已被删除。', 404)
     return serialize(row)
+
+
+def get_trial(post_id):
+    row = get_db().execute('''SELECT plan, expected, actual, note, source_comment_id
+        FROM purchase_trials WHERE post_id=?''', (post_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def trial_count(value, label, minimum):
+    if type(value) is not int or not minimum <= value <= 999:
+        raise ApiError(f'{label}须为 {minimum}—999 之间的整数。')
+    return value
+
+
+def trial_previous(value, fields):
+    if not isinstance(value, dict) or value.keys() != fields:
+        raise ApiError('请刷新并重新打开表单，确认要更改的记录。')
+    if fields == TRIAL_PLAN_FIELDS:
+        text_field(value['plan'], '原试验方法', 300)
+        trial_count(value['expected'], '原预计次数', 1)
+    else:
+        text_field(value['note'], '原试验发现', 500)
+        trial_count(value['actual'], '原实际次数', 0)
+    return value
+
+
+def require_current_trial(trial, previous):
+    if any(trial[key] != value for key, value in previous.items()):
+        raise ApiError('小实验已在其他页面更新，请刷新后核对并重新填写。', 409)
 
 
 def require_owner(author_id, user_id):
@@ -353,18 +384,18 @@ def create_app(test_config=None):
             require_user()
         post = get_post(post_id)
         rows = get_db().execute(COMMENT_SELECT + ' WHERE c.post_id=? ORDER BY c.created_at,c.id', (post_id,)).fetchall()
-        return jsonify(post=post, comments=[serialize(row) for row in rows])
+        return jsonify(post=post, comments=[serialize(row) for row in rows], trial=get_trial(post_id))
 
     @app.post('/api/posts')
     def create_post():
         uid = require_user()
-        data = validate_post(body(POST_FIELDS, POST_FIELDS - {'budget'}))
+        data = validate_post(body(POST_FIELDS, POST_FIELDS - {'budget', 'alternatives'}))
         stamp = now()
         connection = get_db()
         with connection:
             cursor = connection.execute('''INSERT INTO posts
                 (author_id,title,price,budget,purpose,reason,alternatives,category,created_at,updated_at,is_demo)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?)''', (uid, data['title'], data['price'], data.get('budget'), data['purpose'], data['reason'], data['alternatives'], data['category'], stamp, stamp, not community))
+                VALUES (?,?,?,?,?,?,?,?,?,?,?)''', (uid, data['title'], data['price'], data.get('budget'), data['purpose'], data['reason'], data.get('alternatives', ''), data['category'], stamp, stamp, not community))
         return jsonify(post=get_post(cursor.lastrowid)), 201
 
     @app.patch('/api/posts/<int:post_id>')
@@ -389,6 +420,82 @@ def create_app(test_config=None):
         with connection:
             connection.execute('DELETE FROM posts WHERE id=?', (post_id,))
         return jsonify(ok=True)
+
+    @app.post('/api/posts/<int:post_id>/trial')
+    def start_trial(post_id):
+        uid = require_user()
+        data = body(TRIAL_PLAN_FIELDS | {'source_comment_id'}, TRIAL_PLAN_FIELDS)
+        plan = text_field(data['plan'], '试验方法', 300)
+        expected = trial_count(data['expected'], '预计次数', 1)
+        source = data.get('source_comment_id')
+        if source is not None and (type(source) is not int or not 0 < source < 2**63):
+            raise ApiError('建议来源无效。')
+        connection = get_db()
+        with connection:
+            connection.execute('BEGIN IMMEDIATE')
+            require_owner(get_post(post_id)['author_id'], uid)
+            if source is not None:
+                advice = connection.execute('''SELECT 1 FROM comments
+                    WHERE id=? AND post_id=? AND author_id<>? AND length(body)>0''',
+                    (source, post_id, uid)).fetchone()
+                if not advice:
+                    raise ApiError('请选择本帖中其他成员留下的文字建议。')
+            cursor = connection.execute('''INSERT INTO purchase_trials
+                (post_id, plan, expected, source_comment_id) VALUES (?, ?, ?, ?)
+                ON CONFLICT(post_id) DO NOTHING''', (post_id, plan, expected, source))
+            if cursor.rowcount == 0:
+                raise ApiError('这条讨论已经有小实验，刷新即可查看。', 409)
+            trial = get_trial(post_id)
+        return jsonify(trial=trial), 201
+
+    @app.patch('/api/posts/<int:post_id>/trial')
+    def edit_trial_plan(post_id):
+        uid = require_user()
+        fields = TRIAL_PLAN_FIELDS | {'previous'}
+        data = body(fields, fields)
+        plan = text_field(data['plan'], '试验方法', 300)
+        expected = trial_count(data['expected'], '预计次数', 1)
+        previous = trial_previous(data['previous'], TRIAL_PLAN_FIELDS)
+        connection = get_db()
+        with connection:
+            connection.execute('BEGIN IMMEDIATE')
+            require_owner(get_post(post_id)['author_id'], uid)
+            trial = get_trial(post_id)
+            if trial is None or trial['actual'] is not None:
+                raise ApiError('只有进行中的小实验可以修改计划。请刷新查看。', 409)
+            require_current_trial(trial, previous)
+            connection.execute('UPDATE purchase_trials SET plan=?, expected=? WHERE post_id=?',
+                               (plan, expected, post_id))
+            trial = get_trial(post_id)
+        return jsonify(trial=trial)
+
+    @app.route('/api/posts/<int:post_id>/trial/result', methods=['POST', 'PATCH'])
+    def save_trial_result(post_id):
+        uid = require_user()
+        editing = request.method == 'PATCH'
+        fields = TRIAL_RESULT_FIELDS | {'previous'}
+        data = body(fields, fields if editing else TRIAL_RESULT_FIELDS)
+        actual = trial_count(data['actual'], '实际次数', 0)
+        note = text_field(data['note'], '试验发现', 500)
+        previous = {}
+        if 'previous' in data:
+            previous = trial_previous(data['previous'], TRIAL_RESULT_FIELDS if editing else TRIAL_PLAN_FIELDS)
+        connection = get_db()
+        with connection:
+            connection.execute('BEGIN IMMEDIATE')
+            require_owner(get_post(post_id)['author_id'], uid)
+            trial = get_trial(post_id)
+            if trial is None:
+                raise ApiError('请先创建小实验。', 409)
+            if editing and trial['actual'] is None:
+                raise ApiError('小实验还没有记录结果。请刷新查看。', 409)
+            if not editing and trial['actual'] is not None:
+                raise ApiError('已经填过结果，请刷新后使用更正入口。', 409)
+            require_current_trial(trial, previous)
+            connection.execute('UPDATE purchase_trials SET actual=?, note=? WHERE post_id=?',
+                               (actual, note, post_id))
+            trial = get_trial(post_id)
+        return jsonify(trial=trial)
 
     @app.post('/api/posts/<int:post_id>/comments')
     def create_comment(post_id):

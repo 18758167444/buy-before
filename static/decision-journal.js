@@ -26,14 +26,22 @@
       due:own.filter(p=>isReviewDue(p,today)).length,
       completed:own.filter(p=>String(p.feedback || '').trim()).length};
   }
-  function exportText(post, comments, url) {
+  function trialLines(trial) {
+    if (!trial) return [];
+    const lines = ['买前小实验（作者自述）', `试用计划：${trial.plan}`, `预计使用：${trial.expected} 次`];
+    if (trial.source_comment_id != null) lines.push(`建议来源：原评论 #${trial.source_comment_id}`);
+    if (trial.actual == null) lines.push('等待记录结果');
+    else lines.push(`实际使用：${trial.actual} 次`, `试用发现：${trial.note}`);
+    return [...lines, ''];
+  }
+  function exportText(post, comments, url, trial = null) {
     const s = summarize(post,comments);
     const lines = [
       '买前想想 · 购买思考记录', post.title,
       post.is_demo ? '来源：模拟案例；本帖及后续用于功能演示，不是用户研究结果。' : '来源：用户自行填写；使用经验未经购买认证。',
       url ? `讨论链接：${url}` : '', '',
       '一、我的需求', `参考价格：${post.price} 元`, `预算：${post.budget == null ? '未填写' : post.budget+' 元'}`,
-      `用途：${post.purpose}`, `想买的理由与犹豫：${post.reason}`, `已有替代品：${post.alternatives}`, '',
+      `用途：${post.purpose}`, `想买的理由与犹豫：${post.reason}`, `已有替代品：${post.alternatives || '未填写'}`, '',
       '二、讨论依据', `${s.participants} 位其他参与者，${s.statements} 条文字发言。`,
       '按发言者自选类型整理，并非 AI 判断；同一人可多次发言，不是投票或购买建议。',
       ...comments.map((c,i)=>[`${i+1}. ${c.author_name} · ${stances[c.stance] || '补充信息'}${c.is_demo ? ' · 模拟评论' : ''}`,
@@ -41,7 +49,7 @@
         c.body || '', c.sticker ? `[表情包：${stickers[c.sticker] || '表情'}]` : '',
         c.experience==='used' ? '   用过类似产品（用户自述）' : '   未使用（观点参考）',
         c.helpful ? '   作者觉得有帮助' : ''].filter(Boolean).join('\n')),
-      comments.length ? '' : '暂无评论。', '', '三、我的决定',
+      comments.length ? '' : '暂无评论。', '', ...trialLines(trial), '三、我的决定',
       `当前状态：${statuses[post.status] || post.status}`, `决定理由：${post.decision_reason || '尚未填写'}`,
       `预约回访：${post.review_on || '未设置'}`, '', '四、后续体验', post.feedback || '尚未反馈', '',
       '本记录仅保存需求与讨论，不代表已验证商品评价或真实节省金额。'

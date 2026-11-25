@@ -4,6 +4,10 @@
 
 2026-11-12 迭代新增决策依据卡、建议引用、站内回访计划和完整思考记录导出。依据卡整理已有发言，保留使用经验和模拟标记，不调用模型给商品评分。手机详情页可在标题下直接记录决定与反馈。
 
+## 买前小实验
+
+打开自己发起的讨论，可以从一条同学的文字建议开始，也可以自己写个试用计划。例如借用室友的平板一周，先写下预计使用次数，试完记录实际次数和发现。出结果前可以修改计划，出结果后可更正实际次数和发现。其他成员可以看到前后对照。发帖人单独记录最终购买决定，导出的思考记录会保留实验和原评论编号。发帖时替代品可留空。
+
 ## 官网注册与登录
 
 打开 [买前想想官网](https://lexxiang11037.pythonanywhere.com/)，填写昵称、用户名和密码即可注册，注册成功后会自动登录。社区帖子和评论需要登录后查看。已有成员可继续用原用户名和密码登录。
@@ -22,7 +26,7 @@
 node --test tests/test_decision_journal.cjs
 ```
 
-浏览器检查需另装开发依赖 `pip install playwright` 和浏览器 `python -m playwright install chromium`，再运行 `python scripts/browser_check.py` 与 `python scripts/journal_browser_check.py`。浏览器脚本只使用临时数据库。本轮结果为 64 项 Python 测试、4 项 JavaScript 测试、17 组浏览器检查通过。Node 仅用于开发测试，网站运行不依赖 Node。
+浏览器检查需另装开发依赖 `pip install playwright` 和浏览器 `python -m playwright install chromium`，再运行 `python scripts/browser_check.py`、`python scripts/journal_browser_check.py` 和 `python scripts/trial_browser_check.py`。三组脚本均使用临时数据库。2026 年 11 月 25 日复测通过 74 项 Python 测试、5 项 JavaScript 测试和 24 组浏览器检查。Node 仅用于开发测试，网站运行不依赖 Node。
 
 ## 本轮验证记录
 

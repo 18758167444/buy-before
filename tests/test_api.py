@@ -113,7 +113,7 @@ def test_post_validation(client, field, value):
 
 def test_missing_fields_and_empty_patch(client):
     login(client)
-    for field in ('title', 'price', 'purpose', 'reason', 'alternatives', 'category'):
+    for field in ('title', 'price', 'purpose', 'reason', 'category'):
         data = post_data()
         del data[field]
         assert mutate(client, 'POST', '/api/posts', data).status_code == 400

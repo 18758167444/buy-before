@@ -70,6 +70,12 @@ def init_db():
             if community and connection.execute('SELECT 1 FROM users LIMIT 1').fetchone():
                 raise ValueError('Wrong database mode. Use a fresh database for the community.')
             connection.execute("INSERT INTO app_settings VALUES ('mode', ?)", (mode,))
+        connection.execute('''CREATE TABLE IF NOT EXISTS purchase_trials (
+            post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
+            plan TEXT NOT NULL, expected INTEGER NOT NULL CHECK (expected BETWEEN 1 AND 999),
+            actual INTEGER CHECK (actual BETWEEN 0 AND 999), note TEXT NOT NULL DEFAULT '',
+            source_comment_id INTEGER REFERENCES comments(id) ON DELETE SET NULL
+        )''')
         columns = {row['name'] for row in connection.execute('PRAGMA table_info(users)')}
         if 'auth_version' not in columns:
             connection.execute('ALTER TABLE users ADD COLUMN auth_version INTEGER NOT NULL DEFAULT 0')
