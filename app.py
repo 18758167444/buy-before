@@ -14,6 +14,7 @@ from db import get_db, close_db, init_db
 from password_reset import reset_password
 
 POST_FIELDS = {'title', 'price', 'budget', 'purpose', 'reason', 'alternatives', 'category'}
+STARTING_STANCES = {'buy', 'wait', 'skip', 'undecided'}
 DECISION_FIELDS = {'status', 'decision_reason', 'feedback', 'review_on'}
 COMMENT_FIELDS = {'body', 'stance', 'experience', 'sticker'}
 TRIAL_PLAN_FIELDS = {'plan', 'expected'}
@@ -127,6 +128,8 @@ def validate_post(data):
             result[key] = value
         elif key == 'category':
             result[key] = choice(value, CATEGORIES, '分类')
+        elif key == 'starting_stance':
+            result[key] = choice(value, STARTING_STANCES, '发起时倾向')
         elif key == 'status':
             result[key] = choice(value, {'considering', 'bought', 'paused', 'skipped'}, '决定状态')
         elif key == 'review_on':
@@ -181,6 +184,12 @@ def serialize(row):
         if key in result:
             result[key] = bool(result[key])
     return result
+
+
+def conceal_unresolved_stance(post, viewer_id):
+    if post['starting_stance'] in STARTING_STANCES and post['author_id'] != viewer_id and post['status'] == 'considering':
+        post['starting_stance'] = None
+    return post
 
 
 def get_post(post_id):
@@ -373,29 +382,30 @@ def create_app(test_config=None):
 
     @app.get('/api/posts')
     def posts():
-        if community:
-            require_user()
+        viewer = require_user() if community else current_user()
+        viewer_id = viewer if community else (viewer['id'] if viewer else None)
         rows = get_db().execute(POST_SELECT + ' ORDER BY p.created_at DESC,p.id DESC').fetchall()
-        return jsonify(posts=[serialize(row) for row in rows])
+        return jsonify(posts=[conceal_unresolved_stance(serialize(row), viewer_id) for row in rows])
 
     @app.get('/api/posts/<int:post_id>')
     def post_detail(post_id):
-        if community:
-            require_user()
-        post = get_post(post_id)
+        viewer = require_user() if community else current_user()
+        viewer_id = viewer if community else (viewer['id'] if viewer else None)
+        post = conceal_unresolved_stance(get_post(post_id), viewer_id)
         rows = get_db().execute(COMMENT_SELECT + ' WHERE c.post_id=? ORDER BY c.created_at,c.id', (post_id,)).fetchall()
         return jsonify(post=post, comments=[serialize(row) for row in rows], trial=get_trial(post_id))
 
     @app.post('/api/posts')
     def create_post():
         uid = require_user()
-        data = validate_post(body(POST_FIELDS, POST_FIELDS - {'budget', 'alternatives'}))
+        data = validate_post(body(POST_FIELDS | {'starting_stance'}, POST_FIELDS - {'budget', 'alternatives'}))
+        data.setdefault('starting_stance', 'unrecorded')
         stamp = now()
         connection = get_db()
         with connection:
             cursor = connection.execute('''INSERT INTO posts
-                (author_id,title,price,budget,purpose,reason,alternatives,category,created_at,updated_at,is_demo)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?)''', (uid, data['title'], data['price'], data.get('budget'), data['purpose'], data['reason'], data.get('alternatives', ''), data['category'], stamp, stamp, not community))
+                (author_id,title,price,budget,purpose,reason,alternatives,category,starting_stance,created_at,updated_at,is_demo)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?)''', (uid, data['title'], data['price'], data.get('budget'), data['purpose'], data['reason'], data.get('alternatives', ''), data['category'], data['starting_stance'], stamp, stamp, not community))
         return jsonify(post=get_post(cursor.lastrowid)), 201
 
     @app.patch('/api/posts/<int:post_id>')

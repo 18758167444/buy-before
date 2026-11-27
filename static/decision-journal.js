@@ -4,6 +4,7 @@
   const stances = {buy:'建议购买', wait:'建议暂缓', alternative:'替代方案', question:'补充信息'};
   const statuses = {considering:'考虑中', bought:'已购买', paused:'暂缓购买', skipped:'决定不买'};
   const stickers = {hold:'先冷静', following:'蹲个后续', thanks:'谢谢建议', agree:'同感', useful:'这条有用', trying:'我去试试'};
+  const startingStances = {buy:'倾向购买', wait:'先暂缓', skip:'不买', undecided:'还没判断'};
   function localDay(value = new Date()) {
     return [value.getFullYear(), String(value.getMonth()+1).padStart(2,'0'), String(value.getDate()).padStart(2,'0')].join('-');
   }
@@ -26,6 +27,16 @@
       due:own.filter(p=>isReviewDue(p,today)).length,
       completed:own.filter(p=>String(p.feedback || '').trim()).length};
   }
+  function decisionReflection(post) {
+    const initial = startingStances[post.starting_stance];
+    if (!initial) return null;
+    const final = statuses[post.status] || post.status;
+    if (post.status === 'considering') return {initial, final:'尚未作决定', change:'讨论还在进行'};
+    const finalDirection = {bought:'buy', paused:'wait', skipped:'skip'}[post.status];
+    const change = post.starting_stance === 'undecided' ? '从暂不确定到新的决定'
+      : finalDirection === post.starting_stance ? '初步判断与最终决定一致' : '经过讨论后有了变化';
+    return {initial, final, change};
+  }
   function trialLines(trial) {
     if (!trial) return [];
     const lines = ['买前小实验（作者自述）', `试用计划：${trial.plan}`, `预计使用：${trial.expected} 次`];
@@ -36,12 +47,14 @@
   }
   function exportText(post, comments, url, trial = null) {
     const s = summarize(post,comments);
+    const reflection = decisionReflection(post);
     const lines = [
       '买前想想 · 购买思考记录', post.title,
       post.is_demo ? '来源：模拟案例；本帖及后续用于功能演示，不是用户研究结果。' : '来源：用户自行填写；使用经验未经购买认证。',
       url ? `讨论链接：${url}` : '', '',
       '一、我的需求', `参考价格：${post.price} 元`, `预算：${post.budget == null ? '未填写' : post.budget+' 元'}`,
       `用途：${post.purpose}`, `想买的理由与犹豫：${post.reason}`, `已有替代品：${post.alternatives || '未填写'}`, '',
+      ...(reflection ? [`发起时倾向：${reflection.initial}`, `当前决定：${reflection.final}`, `判断回看：${reflection.change}`, ''] : []),
       '二、讨论依据', `${s.participants} 位其他参与者，${s.statements} 条文字发言。`,
       '按发言者自选类型整理，并非 AI 判断；同一人可多次发言，不是投票或购买建议。',
       ...comments.map((c,i)=>[`${i+1}. ${c.author_name} · ${stances[c.stance] || '补充信息'}${c.is_demo ? ' · 模拟评论' : ''}`,
@@ -56,7 +69,7 @@
     ];
     return lines.join('\n');
   }
-  const api = {localDay, summarize, isReviewDue, personalCounts, exportText};
+  const api = {localDay, summarize, isReviewDue, personalCounts, decisionReflection, exportText};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DecisionJournal = api;
 })(globalThis);

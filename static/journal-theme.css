@@ -507,6 +507,7 @@ dialog { background: var(--surface); }
 .budget-check,
 .feedback-excerpt,
 .reason-sources,
+.stance-reflection,
 .dialog-note {
   color: var(--ink);
   background: var(--surface-soft);
@@ -514,6 +515,28 @@ dialog { background: var(--surface); }
 
 .budget-check,
 .feedback-excerpt { border-left: 2px solid var(--control-line); }
+
+.stance-reflection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0;
+  padding: 17px 20px;
+  border: 1px dashed var(--note-line);
+  border-radius: 12px;
+  background: var(--note-paper);
+}
+.stance-reflection div { display: grid; gap: 4px; }
+.stance-reflection small { color: var(--muted); font-size: 11px; }
+.stance-reflection strong { font: 600 16px/1.4 var(--serif); }
+.stance-reflection > span { color: var(--accent); font-size: 20px; }
+.stance-reflection > p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--accent-emphasis);
+  font-size: 12px;
+}
 
 .trial-card {
   display: grid;
@@ -613,6 +636,8 @@ dialog::backdrop { background: var(--overlay); }
 }
 
 @media (max-width: 680px) {
+  .stance-reflection { gap:8px; padding:13px 14px; }
+  .stance-reflection strong { font-size:14px; }
   :root { --bar-height: 60px; }
 
   .topbar { padding: 0 13px; gap: 8px; }

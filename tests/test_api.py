@@ -93,19 +93,40 @@ def test_post_lifecycle_ownership_and_restart(client, app):
     assert client.get(f'/api/posts/{pid}').status_code == 404
 
 
+def test_starting_stance_is_saved_once_and_survives_restart(client, app):
+    login(client)
+    response = mutate(client, 'POST', '/api/posts', post_data(starting_stance='wait'))
+    assert response.status_code == 201
+    post = response.json['post']
+    assert post['starting_stance'] == 'wait'
+    peer = app.test_client()
+    login(peer, 'demo2')
+    path = f'/api/posts/{post["id"]}'
+    assert peer.get(path).json['post']['starting_stance'] is None
+    listed = {item['id']: item for item in peer.get('/api/posts').json['posts']}
+    assert listed[post['id']]['starting_stance'] is None
+    assert mutate(client, 'PATCH', path, {'status': 'paused'}).status_code == 200
+    assert peer.get(path).json['post']['starting_stance'] == 'wait'
+    assert mutate(client, 'PATCH', f'/api/posts/{post["id"]}',
+                  {'starting_stance': 'skip'}).status_code == 400
+    from app import create_app
+    restarted = create_app(dict(app.config)).test_client()
+    assert restarted.get(f'/api/posts/{post["id"]}').json['post']['starting_stance'] == 'wait'
+
+
 @pytest.mark.parametrize('field,value', [
     ('title', ''), ('title', 'x' * 81), ('title', []), ('purpose', None),
     ('reason', {}), ('alternatives', False), ('price', True), ('price', []),
     ('price', '100'), ('price', -1), ('price', 10000001), ('price', float('inf')),
     ('price', float('nan')), ('price', 10**1000), ('budget', {}), ('category', []), ('category', '未知'),
     ('status', []), ('status', 'unknown'), ('author_id', 2), ('is_demo', True),
-    ('feedback', 'x' * 2001), ('decision_reason', None),
+    ('feedback', 'x' * 2001), ('decision_reason', None), ('starting_stance', 'maybe'),
 ])
 def test_post_validation(client, field, value):
     login(client)
     p = new_post(client)
     assert mutate(client, 'PATCH', f'/api/posts/{p["id"]}', {field: value}).status_code == 400
-    if field in post_data() or field in ('author_id', 'is_demo'):
+    if field in post_data() or field in ('author_id', 'is_demo', 'starting_stance'):
         data = post_data()
         data[field] = value
         assert mutate(client, 'POST', '/api/posts', data).status_code == 400

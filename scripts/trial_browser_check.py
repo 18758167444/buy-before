@@ -41,13 +41,20 @@ def create_discussion(page, base, title):
     page.goto(base)
     page.locator('#main [data-action="new"]').click()
     form = page.locator('#post-form')
-    fields = {'title': title, 'price': '1999', 'purpose': '上课记笔记', 'reason': '担心买回来会闲置'}
+    fields = {'title': title, 'price': '1999', 'starting_stance': 'wait',
+              'purpose': '上课记笔记', 'reason': '担心买回来会闲置'}
     for field, value in fields.items():
-        form.locator(f'[name="{field}"]').fill(value)
+        control = form.locator(f'[name="{field}"]')
+        if field == 'starting_stance':
+            control.select_option(value)
+        else:
+            control.fill(value)
     expect(form.locator('[name="alternatives"]')).not_to_have_attribute('required', '')
     form.locator('button[type="submit"]').click()
     expect(page.locator('.detail-title h1')).to_have_text(title)
     expect(page.locator('.detail-meta')).to_contain_text('模拟案例')
+    expect(page.locator('.stance-reflection')).to_contain_text('发起时倾向先暂缓')
+    expect(page.locator('.stance-reflection')).to_contain_text('讨论还在进行')
     return page.url
 
 
@@ -97,6 +104,7 @@ def run(out):
         url = create_discussion(owner, base, '为了课堂笔记，要不要买平板？')
         peer.goto(url)
         expect(peer.locator('[data-action="start-trial"]')).to_have_count(0)
+        expect(peer.locator('.stance-reflection')).to_have_count(0)
         comment = '可以先借室友的平板上一周课，记下真正用到的次数。'
         peer.locator('#comment-form [name="body"]').fill(comment)
         peer.locator('#comment-form [name="stance"]').select_option('alternative')
@@ -149,6 +157,7 @@ def run(out):
         expect(section).to_contain_text(re.compile(r'0\s*次'))
         expect(section).to_contain_text(re.compile(r'4\s*次'))
         expect(owner.locator('.detail-meta .status')).to_have_text('考虑中')
+        expect(owner.locator('.stance-reflection')).to_contain_text('尚未作决定')
         section.locator('[data-action="view-parent"]').click()
         expect(owner.locator('.comment')).to_be_focused()
         section.locator('[data-action="decision"]').click()
@@ -169,12 +178,28 @@ def run(out):
         section.screenshot(path=str(out / 'trial-card-desktop.png'))
         check_mobile(owner, section, out)
         checks.append('390 像素亮色与深色实验卡均无横向溢出')
+        section.locator('[data-action="decision"]').click()
+        owner.locator('#decision-form [name="status"]').select_option('paused')
+        owner.locator('#decision-form [name="decision_reason"]').fill('试用后先暂缓购买。')
+        owner.locator('#decision-form button[type="submit"]').click()
+        expect(owner.locator('.stance-reflection')).to_contain_text('初步判断与最终决定一致')
+        owner.set_viewport_size({'width': 1280, 'height': 900})
+        owner.locator('.stance-reflection').screenshot(path=str(out / 'stance-reflection-desktop.png'))
+        peer.reload()
+        expect(peer.locator('.stance-reflection')).to_contain_text('发起时倾向先暂缓')
+        expect(peer.locator('.stance-reflection')).to_contain_text('初步判断与最终决定一致')
+        owner.set_viewport_size({'width': 390, 'height': 844})
+        owner.locator('.stance-reflection').scroll_into_view_if_needed()
+        assert owner.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        owner.locator('.stance-reflection').screenshot(path=str(out / 'stance-reflection-mobile.png'))
+        owner.set_viewport_size({'width': 1280, 'height': 900})
+        checks.append('初始倾向在决定前只对作者可见，决定后可回看并在手机布局中完整呈现')
         with owner.expect_download() as event:
             owner.locator('[data-action="export-decision"]').click()
         output = out / 'trial-export.txt'
         event.value.save_as(output)
         content = output.read_text(encoding='utf-8-sig')
-        for expected in ('买前小实验', plan, note, comment, '模拟'):
+        for expected in ('买前小实验', plan, note, comment, '模拟', '发起时倾向：先暂缓', '当前决定：暂缓购买'):
             assert expected in content, f'Export omitted {expected!r}'
         assert re.search(r'0\s*次', content) and re.search(r'4\s*次', content)
         assert first_note not in content and first_plan not in content

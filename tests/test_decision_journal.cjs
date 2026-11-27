@@ -53,3 +53,10 @@ test('export includes trial forecast, linked advice and zero-use result without 
   assert.ok(pending.includes('已有替代品：未填写'));
   assert.ok(!pending.includes('实际使用：0 次'));
 });
+
+test('export records the initial stance alongside the final decision', () => {
+  const result = journal.exportText({...post, starting_stance:'wait', status:'paused'}, [], '');
+  assert.ok(result.includes('发起时倾向：先暂缓'));
+  assert.ok(result.includes('当前决定：暂缓购买'));
+  assert.ok(result.includes('初步判断与最终决定一致'));
+});

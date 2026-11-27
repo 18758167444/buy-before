@@ -31,7 +31,8 @@ def init_db():
             author_id INTEGER NOT NULL REFERENCES users(id),
             title TEXT NOT NULL, price REAL NOT NULL, budget REAL,
             purpose TEXT NOT NULL, reason TEXT NOT NULL, alternatives TEXT NOT NULL,
-            category TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'considering',
+            category TEXT NOT NULL, starting_stance TEXT NOT NULL DEFAULT 'unrecorded',
+            status TEXT NOT NULL DEFAULT 'considering',
             decision_reason TEXT NOT NULL DEFAULT '', feedback TEXT NOT NULL DEFAULT '',
             is_demo INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL, updated_at TEXT NOT NULL
@@ -88,6 +89,8 @@ def init_db():
         post_columns = {row['name'] for row in connection.execute('PRAGMA table_info(posts)')}
         if 'review_on' not in post_columns:
             connection.execute('ALTER TABLE posts ADD COLUMN review_on TEXT')
+        if 'starting_stance' not in post_columns:
+            connection.execute("ALTER TABLE posts ADD COLUMN starting_stance TEXT NOT NULL DEFAULT 'unrecorded'")
     if not community:
         from seed import seed_database
         seed_database(connection)

@@ -43,11 +43,16 @@ def test_review_date_migrates_existing_database_without_losing_records(app):
         columns = {row['name'] for row in db.execute('PRAGMA table_info(posts)')}
         if 'review_on' in columns:
             db.execute('ALTER TABLE posts DROP COLUMN review_on')
-            db.commit()
+        if 'starting_stance' in columns:
+            db.execute('ALTER TABLE posts DROP COLUMN starting_stance')
+        db.commit()
         before = [tuple(row) for row in db.execute('SELECT id,title,feedback FROM posts')]
     upgraded = create_app(dict(app.config))
     with upgraded.app_context():
         db = get_db()
-        assert 'review_on' in {row['name'] for row in db.execute('PRAGMA table_info(posts)')}
+        columns = {row['name'] for row in db.execute('PRAGMA table_info(posts)')}
+        assert 'review_on' in columns
+        assert 'starting_stance' in columns
         assert [tuple(row) for row in db.execute('SELECT id,title,feedback FROM posts')] == before
         assert db.execute('SELECT count(*) FROM posts WHERE review_on IS NOT NULL').fetchone()[0] == 0
+        assert db.execute("SELECT count(*) FROM posts WHERE starting_stance != 'unrecorded'").fetchone()[0] == 0
